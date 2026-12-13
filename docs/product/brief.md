@@ -1,14 +1,16 @@
 # Ichido for iPhone: product brief
 
+Use the [v1 product requirements](prd.md) for launch scope, the four flows and release checks. The [decision log](../decisions.md) explains the choices and [open questions](../open-questions.md) lists what still needs evidence.
+
 ## What it is
 Ichido helps people practise speaking and pronunciation. You pick something to say, record yourself, compare with a model clip if you have one, and get feedback. It is a native iOS app in SwiftUI.
 
 ## Core concepts
 These come from the earlier Mac app. Keep them unless the mobile design gives a reason to change.
-- **Practice:** the item you return to (a sentence, a passage, a word list).
-- **Take:** each recording you make of a Practice.
+- **Practice:** one saved sentence in v1.
+- **Take:** one recording of the sentence or a selected part.
 - **Reference:** an optional model clip to compare against.
-- **Review:** comparing a Take with the Reference, plus its analysis and feedback.
+- **Review:** playback and any available feedback for a Take, with an optional Reference comparison.
 
 ## Principles
 - **Private by design.** Everything runs on the phone, including speech recognition and pronunciation scoring. No audio leaves the device.
@@ -19,11 +21,8 @@ These come from the earlier Mac app. Keep them unless the mobile design gives a 
 ## Why iPhone first
 Not because iOS has more users (Android has more worldwide). iPhone users pay more for apps, iOS is about half of phones in Canada and the US, and the on-device AI work (speech recognition, pronunciation scoring) is best done from Swift. Some knowledge carries over from the SwiftUI Mac app. Android comes later, only if people ask for it.
 
-## Plan
-1. **Research.** Three deep-research reports go in `docs/research/`: Grok (learner voices on X and Reddit), ChatGPT Pro (competitor teardown and on-device speech tech on iPhone), Gemini (app store and YouTube reviews, demand by language, learning research).
-2. **Synthesis.** Turn the reports into the feature list, the 3 or 4 core flows, launch scope and a cut list, and the tech approach for English plus the path to more languages.
-3. **Design.** Screens, possibly explored in Claude Design.
-4. **Build** in SwiftUI.
+## Research
+The [synthesis](../research/synthesis.md) summarises the learner reports, competing apps and on-device speech research behind the PRD.
 
 ## Prior work (older Ichido project)
 - On-device pronunciation detection research (Nov 20, 2026): https://claude.ai/artifact/FUe4edBLgDnce3VsAwXtaX

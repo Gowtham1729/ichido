@@ -1,6 +1,16 @@
 # Open questions
 
-See the [synthesis](research/synthesis.md) for the evidence. The numbers below are proposed test targets. They have yet to be measured in Ichido. Move each answer to the [decision log](decisions.md).
+Use the [v1 PRD](product/prd.md) for scope and the [synthesis](research/synthesis.md) for background. The numbers below are proposed test targets. They have yet to be measured on iPhone. Move each answer to the [decision log](decisions.md).
+
+## With the first working build
+
+### Can learners use a second Take to make a choice?
+
+**What settles it.** Observe adults practising their own work or study sentence with feedback off. Can they find a difficult part, practise it, return to the sentence and choose between two recordings without help? Compare with their usual method. Check what they choose to use on a later visit. Record observations with consent and keep the practice material on the device.
+
+### Which limits fit real sentences?
+
+**What settles it.** Test the [prototype limits](product/prd.md#appendix-a--design-and-engineering-cases) with names, numbers, slower speakers, natural pauses and imported clips. Track where a limit cuts off speech or forces retyping. Set the release limits after checking those cases and device performance.
 
 ## Before trusting the feedback
 
@@ -12,7 +22,7 @@ See the [synthesis](research/synthesis.md) for the evidence. The numbers below a
 
 - Aim for at least 80% of “try again” labels confirmed by listeners and fewer than 5% of acceptable sounds flagged.
 - Require identical labels for identical audio under fixed settings. Aim for at least 85% agreement across repeats listeners judge unchanged.
-- Count real errors labelled “good” and the share of “not sure” results separately. Reject a rule that meets the targets by declining almost every judgement. Test silence, wrong sentences, missed words and clipped audio. Never award credit for missing speech.
+- Before the final test, agree on sample sizes, minimum error detection and useful cue coverage, and maximum rates for false “good”, “not sure” and unassessed results. Use [the PRD measures](product/prd.md#appendix-b--pronunciation-research) on ordinary sentences as well as targeted contrasts. Test silence, wrong sentences, missed words and clipped audio. Never award credit for missing speech.
 
 ### 2. Where can we get commercially usable recordings beyond SpeechOcean762?
 
