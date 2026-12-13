@@ -116,13 +116,13 @@ flowchart TD
 **Without a focus**
 1. Tap any word to hear it in the example, then in your Take. Drag across words to hear a phrase.
 2. Ichido may show **one hint**: "Listen to **really** again." If there is no hint, it only says "Tap any word to compare."
-3. Tap **Work on this** to make a word or phrase your focus. If it has a sound card, the card is here, for example: "For *r*, the tongue does not touch the top of the mouth."
+3. Tap **Work on this** to make a word or phrase your focus. If one of its sounds has a card, one card shows here, for example: "For *r*, the tongue does not touch the top of the mouth." After a hint, it is the card for the weakest sound, or no card if that sound has none. Otherwise it is the first matching sound in the word.
 
 **With a focus**
 
 4. Record the **whole line** or **only this part**. Both are Takes.
 5. Three buttons play your focus: **Example, Before, Now**. One more button plays all three. The line above asks: "Can you hear a difference?"
-6. **Before** is the Take before this one. From the third Take on, you can switch it to your **first Take**, because that is where progress is easiest to hear.
+6. **Before** is the newest earlier Take that contains your focus. If there is none, you see only **Example** and **Now**. With two or more earlier Takes, you can switch **Before** to the first one, because that is where progress is easiest to hear.
 7. Ichido does not say whether you fixed it, and shows no new hint. Your focus ends when you choose another word, go to the next line or leave the Practice.
 
 **This is fine** removes a hint. Ichido does not suggest that word again in this Practice.
@@ -132,13 +132,13 @@ flowchart TD
 | You said something else | "This sounds different from your line." Play the whole Take or record again. |
 | A longer word may be missing | "I'm not sure I heard **really**." Tapping it plays that part of the Take with the words around it. All other words play as usual. |
 | A word would get a hint and "not sure I heard it" | Only "not sure I heard it". |
-| The match for a word is weak | The first tap already plays the words around it too. |
+| The match for a word is weak (the starting limit is in the [lab note](../research/lab-1-typed-text-check.md)) | The first tap already plays the words around it too. |
 | Ichido cannot match the words at all | Play the two full recordings. |
 
 ### Flow 4: Come back
 1. **Home** lists Practices, newest first, with the date and number of Takes. Inside a Practice, lines keep their order.
 2. **Say it from memory** hides the line until you stop. Then Ichido shows the line and plays your Take, so you can notice what you changed. Review works for the words it can match.
-3. **Then and now** plays your first and latest Take, in full or word by word.
+3. **Then and now** plays your first and latest Take of the whole line, in full or word by word.
 4. Delete a Take, a line or a Practice. Ichido asks once, then removes the audio.
 
 ### Adding a Reference

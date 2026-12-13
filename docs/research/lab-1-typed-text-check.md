@@ -51,6 +51,8 @@ How often a hint appears on clear speech, where every hint is a mistake:
 
 The words that matter most are the hardest to cut out. The second aligner can be wrong too.
 
+Starting rule for the app: if a word's score is above 6 (the hint limit is 14), play the words around it too. On these Takes that covers 45% of words and raises problem words from 86% to 97%.
+
 **Does the hint stay put?** Same recordings, slightly changed, at cut-off 14. Of the Takes with a hint before or after the change, the hint stayed on the same word in:
 
 | Change | One pass | Middle of five altered copies |
@@ -60,17 +62,15 @@ The words that matter most are the hardest to cut out. The second aligner can be
 | 0.01 s cut from the start | 69% | 81% |
 | 3% faster | 64% | 76% |
 
-On the tuning speakers the five-copy version helped less (52% to 76%). It did not change how many hints were right. Real repeats will vary more than this.
+On the tuning speakers the five-copy version helped less (52% to 76%). It did not change how many hints were right. Real repeats will vary more than this. These changes are similar to the ones used to make the five copies, so the real gain is probably smaller.
 
 **Example voices.** On 16 work sentences chosen for British-sounding words, the US Mac voice got 0 hints and the UK voice 3 (*schedule*, *after* twice). Adding the British "ah" and *schedule* with "sh" did not fix the UK voice. CMUdict is a US dictionary, so UK English needs its own work.
 
 **False "missing word" messages.** Learners who said every word would see one in 4% of Takes if only words of 4 letters or more count, and in 17% if all words count.
 
-These changes are similar to the ones used to make the five copies, so the real gain is probably smaller.
-
 **Does a second check help?** No. Requiring the lab's recording method to agree did not raise the share of correct hints. Requiring ZIPA's free reading (what it hears without knowing the line) to agree gave 34 hints instead of 35: 19 clear, 6 smaller, 9 fine.
 
-**Which sounds.** Over all 280 adult Takes, *th* in *think* was the sound hints pointed to most often (7 of 73). All these speakers have the same first language, so this is not a ranking for everyone.
+**Which sounds.** Over all 280 adult Takes, *th* in *think* and *n* were the sounds hints pointed to most often (7 of 73 each). All these speakers have the same first language, so this is not a ranking for everyone.
 
 ## What this does not tell us
 - The numbers are small. 35 hints from 23 people, all with the same first language, can easily move by 15 points.
