@@ -12,3 +12,4 @@ Add each decision at the bottom: date, decision, and why. Do not edit old entrie
 | 2026-12-12 | English first; architecture ready for many languages. | Biggest demand first, without boxing us in later. |
 | 2026-12-12 | Android later, only if people ask for it. | One platform done well before two. |
 | 2026-12-13 | Keep Practice, Take, Reference and Review as core concepts for now. | They worked in the Mac app; revisit only if the mobile design gives a reason. |
+| 2026-12-13 | One repo, `ichido`, for all platforms: `ios/` and `android/` folders with shared `docs/` at the root. | Fewer repos to manage; product docs and decisions stay in one place. |

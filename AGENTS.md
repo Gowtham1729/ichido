@@ -1,6 +1,11 @@
 # AGENTS.md
 
-Ichido is an on-device speaking and pronunciation practice app for iPhone, built natively in SwiftUI. English launches first; more languages follow, so keep language-specific code behind clear boundaries. No audio or user data leaves the device.
+Ichido is an on-device speaking and pronunciation practice app. The iPhone app comes first, built natively in SwiftUI. English launches first; more languages follow, so keep language-specific code behind clear boundaries. No audio or user data leaves the device.
+
+## Repo layout
+- `ios/`: the iPhone app (SwiftUI). All iOS code lives here.
+- `android/`: placeholder; Android comes later, only on demand.
+- `docs/`: product docs shared by every platform.
 
 ## Before you work
 1. Read `docs/product/brief.md` (what we are building and why).
