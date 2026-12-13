@@ -4,6 +4,12 @@ Use the [v1 PRD](product/prd.md) for scope and the [synthesis](research/synthesi
 
 ## With the first working build
 
+### Can learners start from a clip without typing?
+
+**What settles it.** Give learners a local clip with the line they want between two other sentences. Compare tapping a suggestion with trimming by hand. Measure time to hear the right line and start recording, boundary edits, lost sounds and requests for help. Repeat with a wrong transcript and with transcription unavailable. Check whether learners can still compare by ear and understand why sound feedback is missing.
+
+**On-device transcription.** Test English sentence suggestions and timestamps on the oldest candidate phone and a newer one, including first launch offline and missing language assets. Establish which devices can offer automatic suggestions, how much local storage they need and when manual trim is faster. Keep pronunciation checks independent of the transcription engine.
+
 ### Can learners use a second Take to make a choice?
 
 **What settles it.** Observe adults practising their own work or study sentence with feedback off. Can they find a difficult part, practise it, return to the sentence and choose between two recordings without help? Compare with their usual method. Check what they choose to use on a later visit. Record observations with consent and keep the practice material on the device.
@@ -63,6 +69,12 @@ Use the [v1 PRD](product/prd.md) for scope and the [synthesis](research/synthesi
 **What settles it.** Give Japanese learners equivalent tasks in both versions. Observe who can finish a second Take unaided and explain the cue in their own words. Bring localization forward if English instructions repeatedly block either task and a Japanese reviewer can check every tip. Otherwise defer it.
 
 ## After launch
+
+### Can a learner bring in a line playing in another app?
+
+**Later experiment.** Tap **Record Device**, approve capture, switch apps, play an authorised clip, stop and return to Ichido. Can the learner hear the line, select a sentence or trim it, then start a Take faster than with a local file?
+
+Check platform rules and source permission before testing. Use owned fixtures on a real phone. Verify that permitted audio arrives with the microphone off, recording is obvious and easy to stop, and no screen images or unrelated material remain. If capture is restricted, silent or cancelled, offer local import. Public v1 can ship without this experiment.
 
 ### 8. Tip jar or one-time unlock?
 

@@ -3,14 +3,13 @@
 Use the [v1 product requirements](prd.md) for launch scope, the four flows and release checks. The [decision log](../decisions.md) explains the choices and [open questions](../open-questions.md) lists what still needs evidence.
 
 ## What it is
-Ichido helps people practise speaking and pronunciation. You pick something to say, record yourself, compare with a model clip if you have one, and get feedback. It is a native iOS app in SwiftUI.
+Ichido helps people rehearse one English sentence at a time. Bring in a clip, tap a detected sentence or trim it by ear, then record and compare without typing. You can also write your own line. Practise the part that needs work and hear what changed in the next attempt. Ichido is a native iPhone app built in SwiftUI.
 
 ## Core concepts
-These come from the earlier Mac app. Keep them unless the mobile design gives a reason to change.
-- **Practice:** one saved sentence in v1.
-- **Take:** one recording of the sentence or a selected part.
-- **Reference:** an optional model clip to compare against.
-- **Review:** playback and any available feedback for a Take, with an optional Reference comparison.
+- A **Practice** holds one sentence, which can start as audio alone.
+- A **Take** is the learner’s recording of the sentence or a selected part.
+- A **Reference** is the chosen excerpt or an optional spoken example attached to a written line. The installed example voice stays separate.
+- **Review** brings playback, comparison and available feedback into the same Practice.
 
 ## Principles
 - **Private by design.** Everything runs on the phone, including speech recognition and pronunciation scoring. No audio leaves the device.
