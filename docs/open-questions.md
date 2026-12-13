@@ -1,61 +1,39 @@
 # Open questions
 
-See the [synthesis](research/synthesis.md) for the evidence. The numbers below are proposed test targets. They have yet to be measured in Ichido. Move each answer to the [decision log](decisions.md).
+The [PRD](product/prd.md) settles what v1 is. These are the questions it leaves open, in the order we can answer them. Move each answer to the [decision log](decisions.md). See the [synthesis](research/synthesis.md) and [lab check 1](research/lab-1-typed-text-check.md) for the evidence.
 
-## Before trusting the feedback
+## The owner can answer alone, while building
 
-### 1. Which sounds can ZIPA judge reliably?
+### 1. Is the basic iPhone voice good enough to copy?
+Build step 1. Listen to 20 examples, whole and word by word. If they are too robotic, compare Kokoro, after checking the licences of its code, weights and voices.
 
-**Recommendation.** Enable corrections sound by sound. Prefer missing an occasional error to repeatedly correcting acceptable speech. Keep playback available even when a sound cannot be judged.
+### 2. Is the scoring engine fast and light enough on a real iPhone?
+Build step 1. Measure speed, memory and heat on the owner's phone, then the install size. Before the public release, repeat on the oldest iPhone that runs iOS 18, or raise the minimum.
 
-**What settles it.** Have two trained listeners independently label acceptable variants and errors in recordings from speakers whose voices were never used to set thresholds. Include deliberate substitutions, natural reductions and five repetitions of the same line. Break results down by sound and accent group.
+### 3. Does the hint stay steady when one person repeats a line?
+Build step 1. Run the repeat check and the own-voice check in the PRD. If either fails, the hint stays off.
 
-- Aim for at least 80% of “try again” labels confirmed by listeners and fewer than 5% of acceptable sounds flagged.
-- Require identical labels for identical audio under fixed settings. Aim for at least 85% agreement across repeats listeners judge unchanged.
-- Count real errors labelled “good” and the share of “not sure” results separately. Reject a rule that meets the targets by declining almost every judgement. Test silence, wrong sentences, missed words and clipped audio. Never award credit for missing speech.
+### 4. How should the app read names and unusual words?
+Build step 3. Try a small spelling-to-sound model such as [Leokani](https://huggingface.co/milliwattlabs/leokani-g2p) on 20 real lines. In v1 it only finds where the word is. These words never get a hint.
 
-### 2. Where can we get commercially usable recordings beyond SpeechOcean762?
+### 5. Is hearing one word "before and now" better than a voice memo?
+The stop point after build step 4.
 
-**Recommendation.** Commission a small adult English set outside the app, starting with several first-language groups in the launch markets. Include US, UK and other clear English varieties. Never collect customer Takes.
+## Needs testers or recordings, after the first version
 
-**What settles it.** Obtain written rights for commercial calibration and evaluation, independent sound labels and repeated phrases on different microphones. Check that each group has both acceptable and mistaken examples for each sound we intend to judge. Seek a separate corpus licence if gaps remain.
+### 6. Can the hint be trusted on new speakers?
+It needs adult recordings from several first languages, with clear and mistaken speech, and at least two trained listeners. Include people who learned British-style English. Never use customer Takes. Get written rights for commercial use. The targets are in the PRD. Until this passes, the public release has no hint.
 
-### 3. Which local model can predict unfamiliar words, and when should it say “not sure”?
+### 7. Can learners hear the difference themselves?
+Ask the first testers after their second Take, with and without a sound card.
 
-**Recommendation.** Try a small model such as [Leokani](https://huggingface.co/milliwattlabs/leokani-g2p) alongside the dictionary. Let the learner choose a pronunciation if several are plausible. Leave unresolved names at “not sure”.
+### 8. Should a Japanese interface come early?
+Launch in English in the US and Canada. Then let Japanese learners try the core flows in both languages. Bring Japanese forward if English instructions keep blocking them and a Japanese reviewer can check every sound card.
 
-**What settles it.** Check the model and dictionary licences. Compare predictions mapped to ZIPA sounds against owner-confirmed names, brands, acronyms and sentences containing words like *read*. Compare false corrections and coverage with dictionary lookup alone. Keep the predictor only where it adds correct coverage without increasing false corrections.
-
-### 4. Which microphone routes and pitch comparisons are reliable?
-
-**Recommendation.** Start with the iPhone mic and YIN pitch tracking. Offer Bluetooth input with a visible route choice. Suppress unsupported comparisons for noisy, narrowband or mismatched clips.
-
-**What settles it.** Record the same lines with the phone mic, AirPods and a narrowband headset. Switch inputs and interrupt recording. Check first and last consonants, especially *s*, *sh* and *th*. Compare labels with listener judgements and the targets above. Test rises, falls and pauses across different voices and speeds. Hide cues listeners cannot confirm.
-
-## Before launch
-
-### 5. What are the minimum iPhone and iOS version, and how large can the install be?
-
-**Recommendation.** Start testing on iPhone 12 with iOS 17. Bundle the English model if possible so the first Take works offline. Budget about 71 MB for ZIPA weights alone. Measure the full app before setting a size limit.
-
-**What settles it.** Compare the oldest candidate phone with a newer one. Measure download and installed sizes, cold start, peak memory, battery and heat across 15 consecutive ten-second Takes. Target under one second from stop to Review for 95% of warm runs. Test a fresh install in airplane mode through history and deletion. Use those results to set the device floor and make the final size call.
-
-### 6. Are installed iPhone examples good enough?
-
-**Recommendation.** Prefer the best installed voice for each accent. Keep a plain explanation of how to improve voice quality in Settings.
-
-**What settles it.** Have learners and an English coach listen blind to default, enhanced and premium voices on names, questions, reductions and work phrases. Check misread words, stress and whether learners can imitate a line. Only if failures block practice, compare a licence-cleared Kokoro build on the oldest phone for quality, speed and memory.
-
-### 7. Should a Japanese interface ship with the first English release?
-
-**Recommendation.** Launch in English in the US and Canada. Test a Japanese version of the core flows and hand-written coaching early. Prioritise it before actively promoting Ichido in Japan.
-
-**What settles it.** Give Japanese learners equivalent tasks in both versions. Observe who can finish a second Take unaided and explain the cue in their own words. Bring localization forward if English instructions repeatedly block either task and a Japanese reviewer can check every tip. Otherwise defer it.
+### 9. Which Bluetooth microphones are good enough for a hint?
+Record the same lines with the iPhone microphone, AirPods and a basic headset. Compare *s*, *sh* and *th*, and the first and last sounds.
 
 ## After launch
 
-### 8. Tip jar or one-time unlock?
-
-**Recommendation.** Start with a tip jar unless repeat users identify an extra feature worth buying once. Keep the current practice and replay flows free.
-
-**What settles it.** Show returning testers a concrete optional feature and a one-time price alongside the tip option. Ask which they would choose and why. The final choice and price are the owner’s call. Subscription benchmarks cannot answer this.
+### 10. Tip jar or one-time unlock?
+Start with a tip jar unless returning users name an extra feature worth buying once. Keep practice and playback free. The final choice and price are the owner's call.

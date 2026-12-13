@@ -37,3 +37,16 @@ Add each decision at the bottom: date, decision, and why. Do not edit old entrie
 | 2026-12-12 | Show the active microphone and withhold unreliable sound judgements after input changes or bandwidth loss. | Bluetooth recording can lose consonant detail that matters for feedback. |
 | 2026-12-12 | Start calibration with attributed SpeechOcean762 data. Require separate commercial rights for L2-ARCTIC and Speak & Improve. | Only SpeechOcean762 of these three permits commercial use under its public terms. |
 | 2026-12-12 | Require a licence check covering code, weights and voice assets before considering Kokoro as a fallback. | A licence for conversion code alone cannot establish rights to distribute the voices. |
+| 2026-12-13 | Build v1 from the [PRD](product/prd.md): hear one word in the example, before and now, across Takes. | The second Take is where practice happens, and it works without any scoring. |
+| 2026-12-13 | Replace the labels good / try again / not sure with one "listen again" hint, or nothing. Never show praise when there is no hint. | In [lab check 1](research/lab-1-typed-text-check.md) the hint found only about 1 in 5 problem words, so "good" would often be false. |
+| 2026-12-13 | Show one hint at most, and no new hint while the learner has a focus word. | A tiny change in the same recording can move the hint to another word. |
+| 2026-12-13 | Judge a Take against the typed line. A Reference is never needed for a hint. | The lab check found this about as accurate as comparing with a recording. |
+| 2026-12-13 | Drop the rule that two checks must agree before a correction. | We tested it: hints were no more accurate. |
+| 2026-12-13 | Release the hint to the public only after it passes the checks in the PRD, including one on new adult speakers. | The lab results come from 23 adults with one first language, and the limit was chosen on that data. |
+| 2026-12-13 | Offer only US example voices in v1. UK comes later, together with British forms in the hint. Until then, skip common words that British English says differently. | The app gave hints on its own UK voice. This replaces the earlier US and UK launch decision. |
+| 2026-12-13 | Move the comparison of pauses and pitch to after v1. | It needs a Reference, and most Takes will not have one. |
+| 2026-12-13 | A Practice can hold several lines in order. Learners still work on one line at a time. | A real interview answer is several sentences. |
+| 2026-12-13 | Use the iPhone microphone by default, even with headphones on. Let the learner change it. | Most Bluetooth microphones lower the sound quality of recording and playback. |
+| 2026-12-13 | Require iOS 18 instead of iOS 17. | Both run on the same iPhones, and the model already converts for iOS 18. |
+| 2026-12-13 | Leave Ichido's data out of iPhone backups unless the learner turns it on. | iCloud Backup would copy recordings off the phone. |
+| 2026-12-13 | Ship seven fixed sound cards, drafted from published sources and approved by the owner. The app never generates tips. | One person can finish them, and every card is still checked before release. |

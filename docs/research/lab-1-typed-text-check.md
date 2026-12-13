@@ -6,6 +6,8 @@ Run on 2026-12-12 on a Mac, using recordings that already existed in the Mac app
 The Mac lab only ever compared a Take with **another recording**. Ichido's first Take often has no Reference, so it must compare the Take with the **typed sentence**. Nobody had measured that.
 
 ## How
+The script is [lab-1-typed-text-check.py](lab-1-typed-text-check.py). It prints the main table below.
+
 1. Look up each word in CMUdict. Allow its listed variants, plus common swaps such as the two "o" sounds in *caught* and *cot*.
 2. Line those sounds up with the Take, using ZIPA Small (the Core ML build from the Mac lab, 16-bit).
 3. Score how well the audio supports each expected sound against its best rival. Subtract the usual score for that sound, learned from the tuning half of the data.
@@ -64,13 +66,18 @@ On the tuning speakers the five-copy version helped less (52% to 76%). It did no
 
 **False "missing word" messages.** Learners who said every word would see one in 4% of Takes if only words of 4 letters or more count, and in 17% if all words count.
 
-**One pass or two methods?** Requiring the lab's recording method to agree as well did not raise the share of correct hints.
+These changes are similar to the ones used to make the five copies, so the real gain is probably smaller.
+
+**Does a second check help?** No. Requiring the lab's recording method to agree did not raise the share of correct hints. Requiring ZIPA's free reading (what it hears without knowing the line) to agree gave 34 hints instead of 35: 19 clear, 6 smaller, 9 fine.
+
+**Which sounds.** Over all 280 adult Takes, *th* in *think* was the sound hints pointed to most often (7 of 73). All these speakers have the same first language, so this is not a ranking for everyone.
 
 ## What this does not tell us
 - The numbers are small. 35 hints from 23 people, all with the same first language, can easily move by 15 points.
 - The cut-off of 14 was picked after seeing the test results, so treat that row as hopeful until it is checked on new speakers.
 - The recordings are short, read aloud and clean. Real Takes on an iPhone will differ.
 - Nothing here measures a person repeating a line. The test above only alters one recording.
+- Takes with a word outside the dictionary were left out, so names are untested.
 - The test lines were short: up to 10 words for learners. Takes with more than 7 words got hints twice as often (39% against 21%), so longer lines will probably get more.
 - The Indian and Scottish results come from one voice each.
 
