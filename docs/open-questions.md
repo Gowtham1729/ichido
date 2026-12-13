@@ -1,15 +1,61 @@
 # Open questions
 
-When one is answered, move it into `docs/decisions.md`.
+See the [synthesis](research/synthesis.md) for the evidence. The numbers below are proposed test targets. They have yet to be measured in Ichido. Move each answer to the [decision log](decisions.md).
 
-- What are the 3 or 4 core flows, and what is in the launch scope versus the cut list? (After research synthesis.)
-- Which on-device engines for English? Research points to: known text → expected phones → ZIPA Small phone model → forced alignment → GOP-style confidence, plus pitch/timing DSP with DTW for References. Still open: does ZIPA catch real learner errors or "hear what it expects" (needs a spike), and do we need Apple's SpeechTranscriber at all? See `research/synthesis.md`.
-- How big can bundled or downloaded models be, and do we download them on first run?
-- Minimum iOS and iPhone. ChatGPT recommends dropping Apple's SpeechTranscriber from the core loop, which allows iOS 17 on iPhone 12 or newer.
-- Money later: tip jar or one-time unlock (no ads, free at launch)? ChatGPT suggests a free limited version plus a one-time Pro unlock around US$20–30.
-- Storage and sync: local only, or optional iCloud sync (still private)?
-- How do we turn any typed English text (names, jargon) into expected sounds on-device?
-- Which labelled learner-speech datasets can we legally use to calibrate scores in a paid app?
-- Launch market and interface language: Japan looks like a key iPhone market (Gemini); do we need a Japanese interface early?
-- Reference accents at launch: US only, or US and UK?
-- Where do we get commercially usable calibration recordings beyond SpeechOcean762 (Mandarin speakers only)?
+## Before trusting the feedback
+
+### 1. Which sounds can ZIPA judge reliably?
+
+**Recommendation.** Enable corrections sound by sound. Prefer missing an occasional error to repeatedly correcting acceptable speech. Keep playback available even when a sound cannot be judged.
+
+**What settles it.** Have two trained listeners independently label acceptable variants and errors in recordings from speakers whose voices were never used to set thresholds. Include deliberate substitutions, natural reductions and five repetitions of the same line. Break results down by sound and accent group.
+
+- Aim for at least 80% of “try again” labels confirmed by listeners and fewer than 5% of acceptable sounds flagged.
+- Require identical labels for identical audio under fixed settings. Aim for at least 85% agreement across repeats listeners judge unchanged.
+- Count real errors labelled “good” and the share of “not sure” results separately. Reject a rule that meets the targets by declining almost every judgement. Test silence, wrong sentences, missed words and clipped audio. Never award credit for missing speech.
+
+### 2. Where can we get commercially usable recordings beyond SpeechOcean762?
+
+**Recommendation.** Commission a small adult English set outside the app, starting with several first-language groups in the launch markets. Include US, UK and other clear English varieties. Never collect customer Takes.
+
+**What settles it.** Obtain written rights for commercial calibration and evaluation, independent sound labels and repeated phrases on different microphones. Check that each group has both acceptable and mistaken examples for each sound we intend to judge. Seek a separate corpus licence if gaps remain.
+
+### 3. Which local model can predict unfamiliar words, and when should it say “not sure”?
+
+**Recommendation.** Try a small model such as [Leokani](https://huggingface.co/milliwattlabs/leokani-g2p) alongside the dictionary. Let the learner choose a pronunciation if several are plausible. Leave unresolved names at “not sure”.
+
+**What settles it.** Check the model and dictionary licences. Compare predictions mapped to ZIPA sounds against owner-confirmed names, brands, acronyms and sentences containing words like *read*. Compare false corrections and coverage with dictionary lookup alone. Keep the predictor only where it adds correct coverage without increasing false corrections.
+
+### 4. Which microphone routes and pitch comparisons are reliable?
+
+**Recommendation.** Start with the iPhone mic and YIN pitch tracking. Offer Bluetooth input with a visible route choice. Suppress unsupported comparisons for noisy, narrowband or mismatched clips.
+
+**What settles it.** Record the same lines with the phone mic, AirPods and a narrowband headset. Switch inputs and interrupt recording. Check first and last consonants, especially *s*, *sh* and *th*. Compare labels with listener judgements and the targets above. Test rises, falls and pauses across different voices and speeds. Hide cues listeners cannot confirm.
+
+## Before launch
+
+### 5. What are the minimum iPhone and iOS version, and how large can the install be?
+
+**Recommendation.** Start testing on iPhone 12 with iOS 17. Bundle the English model if possible so the first Take works offline. Budget about 71 MB for ZIPA weights alone. Measure the full app before setting a size limit.
+
+**What settles it.** Compare the oldest candidate phone with a newer one. Measure download and installed sizes, cold start, peak memory, battery and heat across 15 consecutive ten-second Takes. Target under one second from stop to Review for 95% of warm runs. Test a fresh install in airplane mode through history and deletion. Use those results to set the device floor and make the final size call.
+
+### 6. Are installed iPhone examples good enough?
+
+**Recommendation.** Prefer the best installed voice for each accent. Keep a plain explanation of how to improve voice quality in Settings.
+
+**What settles it.** Have learners and an English coach listen blind to default, enhanced and premium voices on names, questions, reductions and work phrases. Check misread words, stress and whether learners can imitate a line. Only if failures block practice, compare a licence-cleared Kokoro build on the oldest phone for quality, speed and memory.
+
+### 7. Should a Japanese interface ship with the first English release?
+
+**Recommendation.** Launch in English in the US and Canada. Test a Japanese version of the core flows and hand-written coaching early. Prioritise it before actively promoting Ichido in Japan.
+
+**What settles it.** Give Japanese learners equivalent tasks in both versions. Observe who can finish a second Take unaided and explain the cue in their own words. Bring localization forward if English instructions repeatedly block either task and a Japanese reviewer can check every tip. Otherwise defer it.
+
+## After launch
+
+### 8. Tip jar or one-time unlock?
+
+**Recommendation.** Start with a tip jar unless repeat users identify an extra feature worth buying once. Keep the current practice and replay flows free.
+
+**What settles it.** Show returning testers a concrete optional feature and a one-time price alongside the tip option. Ask which they would choose and why. The final choice and price are the owner’s call. Subscription benchmarks cannot answer this.

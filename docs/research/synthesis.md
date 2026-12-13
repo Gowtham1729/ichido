@@ -1,191 +1,92 @@
-# Research synthesis
+# Ichido research synthesis
 
-Status: **first-round draft** written from Grok and ChatGPT round 1 only. A final synthesis covering every file in this folder replaces it. Decisions already taken are in `../decisions.md`.
+## Summary
 
-Sources:
-- [grok-1-report.md](grok-1-report.md) (text copy of [grok-1-report.pdf](grok-1-report.pdf)): what learners say on Reddit, X and in app reviews.
-- [chatgpt-1-report.md](chatgpt-1-report.md): competitor teardown and on-device speech tech on iPhone.
+Build the iPhone app around the second Take. A learner pastes tomorrow’s interview answer, records it, hears where one word differs from a chosen Reference, practises that phrase and tries the whole sentence again. BoldVoice already offers custom text and replay. Smaller apps already offer offline feedback. The reason to choose Ichido should be how easily a learner can check a correction and act on it. The biggest risk is that ZIPA Small can miss the very differences we want to explain. Test it on real learner speech before promising accurate corrections.
 
-## The short version
+## What all sources agree on
 
-1. **The gap is trust.** Both reports put it first: people quit pronunciation apps because the score feels fake. ELSA tells learners they are "90% native" and they stop believing it. A score that accepts silence or wrong words kills the product.
-2. **Ichido's edge is "your own sentence, judged honestly, on your phone".** User-created Practices, a Take-vs-Reference loop, and audio that never leaves the phone. No big competitor does all three. One small app (Articulate) does on-device, which proves it is possible.
-3. **No single "92%" score.** Show which words and sounds need work, with a clear "not sure" state, and always let the user *hear* the evidence. Product line from ChatGPT that I'd adopt: **"Feedback you can hear."**
-4. **No AI conversation partner in v1.** Learners like it, but it is crowded, cloud-heavy and expensive to do well. We answer "drills don't transfer to real life" in a different way (below).
-5. **Pricing is a product feature.** Billing tricks and hard cancellation are the #1 reason people quit (Grok, high confidence). Simple, honest pricing is a real advantage, not a footnote.
-6. **Tech path:** known target text → expected sounds → small phone model (ZIPA Small, ~67 MB download) → forced alignment → per-sound confidence. Plus pitch and timing maths for rhythm and intonation. Apple's speech recogniser helps but cannot score pronunciation.
-7. **Next language: Spanish.** Both reports agree. After that they disagree; decide after Gemini.
+Across [Grok’s report](grok-1-report.md) and [follow-up](grok-2-followup.md), [ChatGPT’s report](chatgpt-1-report.md) and [follow-up](chatgpt-2-followup.md), and [Gemini’s report](gemini-1-report.md) and [follow-up](gemini-2-followup.md), five findings recur.
 
-## How much to trust each report
+- **Trust goes both ways.** Passing the wrong words and repeatedly rejecting clear speech both make feedback hard to believe. A transcript alone cannot resolve either problem.
+- **People bring their own material.** Learners rehearse work, study and everyday lines. They already pause clips, record voice notes and switch between players to compare them. Keep those steps together.
+- **Feedback should guide the next attempt.** Let people hear the sound, understand one adjustment and try it in context. Keep earlier Takes so they can hear progress.
+- **Price and billing cause friction.** Reports describe surprise renewals and restricted trials. Show the full practice loop without a card or account.
+- **English comes first, Spanish next.** Learner interest and available speech resources point in the same direction. Demand for an individual app remains unmeasured.
 
-| | Grok | ChatGPT |
+**How much to trust this agreement.** The follow-up prompts shared earlier findings. Some reports cite the [same learner thread](https://www.reddit.com/r/EnglishLearning/comments/1idkmpt/boldvoice_vs_elsa_speak/). Grok found little on X, ChatGPT could reconstruct only some lost citations, and Gemini mixed store reviews with promotional material. Use reviews to identify problems to test. There is no representative evidence here for the top reason people quit, competitor retention or a fair price. Give more weight to product documentation for features, licence texts for permitted use and studies for the specific tasks they tested.
+
+## Where they disagree and our call
+
+| Question | Evidence and call |
+|---|---|
+| What should lead the pitch? | ChatGPT stresses privacy. Grok found few people choosing apps on that basis. Gemini found several offline rivals. Lead with practising a real sentence and hearing what to change. Make privacy tangible by working in airplane mode. |
+| Should drills become conversation? | Grok found enthusiasm for low-pressure conversation and frustration with scripted drills. ChatGPT points to a crowded market. Keep the known sentence, then hide it for recall. No AI conversation partner in v1. Improvement on a rehearsed line says little about spontaneous speech. |
+| Should the app match one accent? | ChatGPT suggests starting with one model. Gemini makes a case for US and UK examples. Offer both where installed, with US as the initial default. Follow the [IELTS intelligibility principle](https://ielts.org/cdn/ielts-downloadable-assets/ielts-guidance-and-support/ielts-guides/ielts-speaking-band-descriptors.pdf). A chosen voice guides imitation. A clear, accepted variant can still be good. |
+| Which voice comes first? | Gemini recommends Kokoro. In a [classroom study](http://journal.kasell.or.kr/xml/50183/50183.pdf), students trained with synthetic speech improved more at identifying vowels. The study did not compare Kokoro with iPhone voices for sentence imitation. Keep the best installed iPhone voice for “Hear an example”. Reserve Reference for a recording the learner makes or imports. Exclude Personal Voice. Test Kokoro only if Apple voices fall short and the licences check out. |
+| Should feedback fade? | Gemini’s first report favours fading. Its follow-up cites [mixed evidence](https://pmc.ncbi.nlm.nih.gov/articles/PMC5544402/) from speech tasks. Keep feedback available after every Take. Offer a voluntary listen-first check instead of silently withholding help. |
+| How should Ichido earn money? | Gemini proposes subscriptions plus lifetime access. ChatGPT suggests a one-time unlock. [RevenueCat](https://www.revenuecat.com/state-of-subscription-apps) compares subscription apps, which cannot settle tips versus unlocks here. Launch free without ads. Decide between those two options later. |
+| What comes after Spanish? | Grok favours Japanese next. ChatGPT puts several European languages ahead of it. Keep French then Japanese. Gemini’s learner and tutoring data favour both, and Japanese needs separate work on timing and pitch accent. Gemini’s weighted ranking estimates opportunity from general language learning. |
+
+## Competitors
+
+Store listings document what developers offer. They cannot establish scoring accuracy or independently verify privacy.
+
+| Product | Where it overlaps | Implication for Ichido |
 |---|---|---|
-| Strength | Real learner words: complaints, loves, why people quit, how they practise without apps. | Deep and careful on tech. Separates proven facts from guesses. Good competitor table with Canadian prices. |
-| Weakness | No links, so quotes cannot be checked. X results were thin. Ranks "by how often they surface" with no counts. Mostly English learners. The last sentence is cut off in the PDF. | Its source links were lost in the export (that is what looked broken on GitHub). Review samples are small and picked by search. No data on users, demand or willingness to pay. |
-| Use it for | What to build and what to avoid. | How to build it, and what not to promise. |
+| **BoldVoice “Practice My Text”** | The [guide](https://boldvoice.com/blog/boldvoice-app-guide) calls it “Practice Your Own Text”. A [TESL-EJ review](https://tesl-ej.org/wordpress/issues/volume30/ej119/ej119m1/) describes synthetic playback, recording and paired replay by syllable. The [privacy policy](https://boldvoice.com/privacy) describes storing voice samples. | Put custom text on the first screen. Let learners use a teacher’s clip and retry a short span privately. |
+| [Articulate: AI Pronunciation](https://apps.apple.com/us/app/articulate-ai-pronunciation/id6753924420) | Andrei Rusti’s app advertises offline, account-free practice, rhythm and intonation feedback, and one-time Premium. Its version 2.3 notes say it removed tips outside English to prevent inaccurate suggestions. | Review tips by hand for each language. The unrelated public-speaking app’s reviews tell us nothing about this one. |
+| [Saycent](https://apps.apple.com/us/app/saycent-pronunciation-coach/id6776219483) | Pasted scripts, sound-level feedback, US and UK voices and local scoring after a model download. | Test word endings and connected speech. Strictness alone says little about accuracy. |
+| [Phonema](https://apps.apple.com/us/app/phonema-english-pronunciation/id6791111822) | Pasted or scanned English text, individual sound feedback and offline use without login. | Measure how quickly someone can hear and retry a difficult phrase. |
+| [ELSA Speak](https://apps.apple.com/us/app/elsa-speak-english-learning/id1083804886) | Custom Study Sets, multiple accents and detailed pronunciation practice. Learners report both generous scores and frustrating rejections. | Show the audio behind each judgement and acknowledge uncertainty. |
+| [Speak](https://apps.apple.com/us/app/speak-language-learning/id1286609883) and [Praktika](https://apps.apple.com/us/app/praktika-ai-language-tutor/id1624701477) | Guided speaking and conversational role-play. | Borrow the low-pressure repetition. Leave open-ended dialogue out. |
 
-I spot-checked the claims that matter most for our decisions:
-- **Articulate: AI Pronunciation** exists, is by a solo developer, says it is fully offline with no account, is 59 MB, and on version 2.3 "removed pronunciation tips for other languages to prevent inaccurate suggestions." Its one-time Premium is listed at both US$2.99 and US$3.99. It supports iOS 17.4+, so it cannot rely only on Apple's newest speech API. ([App Store](https://apps.apple.com/us/app/-/id6753924420))
-- **ZIPA** is real (ACL 2025): 64M and 300M models, trained on ~17,000 hours in 88 languages, far better phone error rates than older models. A sherpa-onnx INT8 build of ZIPA Small exists (Feb 2026). I could not confirm the 67 MB size or the CC BY 4.0 licence myself. ([paper](https://arxiv.org/html/2505.23170v1), [sherpa-onnx models](https://k2-fsa.github.io/sherpa/onnx/pretrained_models/offline-ctc/icefall/index.html))
-- **Apple SpeechTranscriber** does not run on every iOS 26 iPhone. A developer confirmed it fails on iPhone SE (2nd gen, A13) and works on iPhone 12 and newer. Apple does not publish a device list. ([Apple forums](https://developer.apple.com/forums/thread/807739))
+## Target users and launch markets
 
-## Where the two reports agree (strong signals)
+**Start with intermediate and advanced adults who already know what they want to say.** Recruit international professionals and newcomers in the US and Canada rehearsing a meeting, interview or presentation. A second group is students practising short spoken answers. Avoid promising exam bands. [US labour data](https://www.bls.gov/news.release/forbrn.htm) and [Canada’s census](https://www150.statcan.gc.ca/n1/daily-quotidien/221026/dq221026a-eng.htm) establish sizeable communities. Multiplying immigrant counts by education and iOS traffic shares cannot tell us how many want Ichido.
 
-| Finding | Grok says | ChatGPT says | What it means for Ichido |
-|---|---|---|---|
-| Inflated or gameable scores destroy trust | #1 complaint, #2 reason to quit. "If I were really 90% I wouldn't need the app." | ELSA and Praktika reviews show wrong speech or silence getting high scores. | Treat trust as the product. Test with silence, wrong words and mumbling before launch; the app must say "can't judge this Take". |
-| Feedback must say *what* is wrong | "Highlights in orange and red, but I don't see what exactly was wrong." | Show the evidence: tap a word, hear your Take vs the Reference, see the timing and pitch. | Every red mark must come with something you can hear or see. |
-| Custom material is the opening | Users want "short, daily, customizable Practices" for interviews, exams, travel. | "Own the *my sentence* use case." Custom text is the whole primitive, not a side feature. | Creating a Practice from typed or pasted text must take seconds. |
-| Take vs Reference is wanted and under-served | "Easy reference clip comparison + your recording side-by-side" is a top wish. Shadowing is the #1 way people practise without an app. | Compare in "linguistic time" (align words and sounds first), not raw waveform. | The Reference loop is core, not optional polish. |
-| Privacy / offline matters | Present but smaller (#10 complaint; "privacy-conscious users value on-device"). | Strong differentiator; Talkpal sends audio to six AI vendors. | A real advantage, but not enough to sell the app alone. Lead with trust and custom content; privacy supports it. |
-| English learners are the core market | Mostly non-native English speakers, intermediate to advanced, for jobs, interviews, IELTS. | English first; most mature science. | Launch user: an adult non-native English speaker polishing real speech for work or exams. |
-| Spanish is the next language | Highest demand after English. | First expansion tier. | Spanish second. |
+**Test Japan early for English practice.** [IIBC](https://www.iibc-global.org/iibc/press/2026/p305.html) reports about 51,000 TOEIC Speaking & Writing registrations in Japan in FY2025, up about 30%. Gemini also reports high iOS web traffic and complaints about English-only coaching. Test Japanese instructions and locally written tips for sounds such as *r/l* and extra vowels in *street*. Rating counts alone cannot tell us how localization affects sales. An English interface can launch in North America while this test runs. Teaching Japanese remains a separate, later project.
 
-## Where they conflict, and my position
+## V1 features
 
-**1. AI conversation.** Grok: natural conversation is the #2 thing people love, and "drills don't transfer to real life" is a top complaint. ChatGPT: do not build AI tutoring in v1.
-**Position: no AI conversation partner in v1.** It is the most crowded part of the market, it needs a cloud LLM or a huge local model to feel natural, and robotic voices are the #3 complaint. We answer "transfer" with things that fit our loop: Practices from the user's *real* lines (their interview answer, their talk), and a **recall mode** where the text is hidden and you say it from memory. Revisit free-speech Practices (answer a prompt, no fixed text) after launch.
+### Must ship — four flows
 
-**2. Scores and progress.** Grok's users love "progress visibility (scores over time)" and "realistic scoring". ChatGPT says never show a fake-precise number.
-**Position: no overall percentage. Yes to progress.** Show progress as things that are true and checkable: sounds that went from "needs work" to "good" across Takes, your first Take next to your best Take, and streaks of practice days if they earn their place. Per-word labels use three levels: **good / try again / not sure**.
+1. **Create a Practice.** Type or paste one English sentence. Play an example immediately. Optionally record or import a Reference for the same words.
+2. **Record a Take.** Show the active microphone and when it is ready. Tap to start and stop. Save locally, analyse after stopping and let the learner record again immediately.
+3. **Review and retry.** Show word and sound labels with a hand-written tip for a confident correction. Tap a word to hear it in context. With a Reference, play the matching clips back to back and compare timing and pitch. Loop one word or a short phrase, record it separately, then return to the sentence without retyping.
+4. **Come back.** Reopen a saved Practice, hide the text for recall, compare an earlier Take with the latest and delete unwanted recordings.
 
-**3. "Tell me how to fix it" (tongue, lips).** Grok: a top wish. ChatGPT: do not let an AI invent phonetic diagnoses.
-**Position: hand-written tips, never generated.** A fixed library of short tips for each English sound (about 40), shown only when the scorer is confident. Apple's on-device language model may reword feedback later, but only from facts the scorer produced.
+All four flows work on the phone without servers, login, sync, ads or payment. Keep the first run short enough to reach a second Take before offering extras.
 
-**4. Language order after Spanish.** Grok (by demand): Japanese, then Korean or French. ChatGPT (by how hard honest scoring is): French, German, Portuguese, then Japanese and Korean, Mandarin later, Hindi last.
-**Position (after Gemini): Spanish, then French, then Japanese.** French is both in demand and technically closer to what we will have built. Japanese has strong demand but needs its own rhythm and pitch-accent scoring. German and Portuguese have weaker demand signals. Gemini's demand data should settle this.
+### Should ship if the four flows work well
 
-**5. Where References come from.** Grok: people hate robotic text-to-speech and want to upload their own reference voices. ChatGPT barely covers this.
-**Position: v1 References are clips the user records or imports** (a teacher's voice note, a clip from Files). Apple's on-device voices as a labelled fallback only if they sound good enough in testing. Asked in the follow-up prompts below.
+- Slow playback without changing pitch. Let learners listen before revealing feedback.
+- Offer a gentle suggestion to isolate a phrase or return tomorrow after several stuck Takes. A [spacing study](https://doi.org/10.1017/S0272263125101447) found gains in vowel perception. It gives no universal repetition limit for speaking.
+- Save difficult phrases for review and let the learner choose a favourite Take.
 
-## Things both reports missed (my additions)
+### Later or out of scope
 
-1. **ZIPA may "hear what it expects".** The ZIPA paper says its models smooth out variation and match dictionary pronunciations, because they were trained on dictionary-style labels. That is good for transcription but risky for us: a model that hears the *correct* sound when the learner made the wrong one will miss real errors. This is the single biggest technical risk, and the first thing to test.
-2. **Names and unusual words.** User-typed text will include names, brands and jargon. Turning text into expected sounds needs a dictionary (like CMUdict) plus an on-device fallback for unknown words. Neither report covers this, and "my own sentence" makes it common.
-3. **Do we need Apple's speech recogniser at all?** We already know the target text. Forced alignment with the phone model may be enough to check "did you say the right words". Dropping SpeechTranscriber would remove the iOS 26 + iPhone 12 floor. Keep it only if it adds something real (for example, catching skipped words).
-4. **Calibration data and licences.** We need labelled learner speech to set thresholds (for example speechocean762 or L2-ARCTIC). Their licences decide whether we can use them for a paid app. Must check before building the scorer.
-5. **Pricing evidence.** Both say "subscriptions anger people" but give no data on what people will pay for a focused tool. Articulate charges a few dollars once; ELSA charges C$116 to C$186 a year.
+Defer long passages, listening drills for sound pairs, automatic review schedules, detailed trends, additional example accents and new practice languages. Skip the course library, leaderboards, accent identification and conversation modes in v1. Keep generated fix tips and overall “% native” scores out of the product.
 
-## Draft product shape (to confirm after Gemini)
+## Design rules for feedback
 
-These are drafts for the next step (features, core flows and launch scope), not decisions.
+A [meta-analysis of 15 studies](https://doi.org/10.1017/S0958344023000113) found stronger results for explicit corrections than for indirect feedback such as dictation. Gains were larger for individual sounds than for stress and intonation, and smaller for solo practice than for practice with peers. Test whether learners can use the feedback on their own.
 
-**One-line pitch:** Practise the exact things you need to say, and get feedback you can hear and trust, without your voice leaving your phone.
+- **Make every label playable.** Show words first, sounds on tap. Without a Reference, replay the Take and offer the example separately. If timing is uncertain, play the wider phrase. Never rely on colour alone.
+- **Good** means the recording clearly supports an accepted pronunciation. **Try again** requires usable audio, reliable boundaries, weak evidence for every accepted version and agreement on a plausible alternative. **Not sure** covers conflicting checks, unclear audio and unknown targets. Silence or unrelated speech gets a recording prompt and no positive labels.
+- **Lead with one issue, at most two.** Choose clear differences likely to change what someone hears, such as *light* versus *right*. Leave all other words tappable. This is a design choice. No study in the reports establishes an ideal count.
+- **Offer one hand-written cue only for a confident correction.** For *light*, pair the replay with a reviewed tip for the initial sound. Describe what to try without claiming to know where the learner’s tongue was. For uncertainty, explain what would help, such as switching microphones.
+- **Separate sounds, rhythm and intonation.** Describe what differs, for example “You paused after *Friday*” or “Your voice rose at the end.” Pair a simple pitch line with playback. A different emphasis can change meaning without being an error. Gemini’s summary of the [shadowing review](https://doi.org/10.1080/29984475.2025.2546827) gives stronger support for fluency and rhythm than for fixing individual consonants.
 
-**Candidate core flows:**
-1. **Create a Practice:** type or paste text (or share text from another app); optionally add a Reference clip.
-2. **Take loop:** record → feedback in about a second → tap a word to hear yourself vs the Reference → record again. Takes are kept side by side.
-3. **Shadow a Reference:** listen, speak along, compare rhythm and pitch.
-4. **See progress:** first Take vs best Take, sounds that improved.
+## Technical approach and risks
 
-**Launch candidates:** custom text Practices, Takes, user-recorded or imported References, per-word and per-sound feedback with "not sure", rhythm and pitch comparison against a Reference, recall mode, English only, works fully offline after a one-time model download, no account.
+1. **Map text to possible sounds.** Start with [CMUdict](https://github.com/cmusphinx/cmudict), handle numbers and abbreviations, use context for *read* and allow common reductions such as unstressed *to*. Try a small local spelling-to-sound model for unfamiliar names. Leave uncertain words unjudged. Keep variants and thresholds separate for each language.
+2. **Check what was actually said.** Use [ZIPA Small CR-CTC 500k](https://huggingface.co/anyspeech/zipa-small-crctc-500k) INT8. The [weights](https://huggingface.co/anyspeech/zipa-small-crctc-500k/tree/main) are 70.7 MB (about 67 MiB), CC BY 4.0. Credit the source and document changes. The [noisy-student version](https://huggingface.co/anyspeech/zipa-small-crctc-ns-700k) has non-commercial terms. Verify access to sound probabilities over time. Decoded text alone is insufficient.
+3. **Align and cross-check.** Forced alignment locates expected sounds in the Take. Allow skips and extra sounds. Check how strongly the audio supports the expected sound compared with alternatives in the same interval. Separately ask ZIPA which sounds it hears without giving it the sentence. Both use the same model and can share its bias. [Table 3 and Figure 2 in the ZIPA paper](https://aclanthology.org/2025.acl-long.961.pdf) show a preference for dictionary forms over what listeners heard. ChatGPT first proposed Apple transcription. Follow its later recommendation to use the known text and omit [SpeechTranscriber](https://developer.apple.com/documentation/speech/speechtranscriber) from the core loop.
+4. **Compare the same words.** Align the Reference separately. Preserve pauses and relative word lengths. Track voiced pitch with [YIN](https://pubmed.ncbi.nlm.nih.gov/12002874/), measure rises and falls relative to each speaker’s usual pitch and allow for different speeds within matched words. If the clip differs in wording or pitch is unclear, keep playback and omit unsupported comparisons.
+5. **Protect capture quality.** Separate listening and recording. Wait for live input, preserve final sounds and recheck the format after [route changes](https://developer.apple.com/documentation/avfaudio/avaudiosession/routechangenotification). Check [high-quality Bluetooth support](https://developer.apple.com/documentation/avfaudio/avaudiosession/categoryoptions-swift.struct/bluetoothhighqualityrecording) at runtime. Narrowband audio can hide cues for *s*, *sh* and *th*. Use “not sure” and suggest the phone mic.
+6. **Validate before releasing corrections.** [SpeechOcean762](https://www.openslr.org/101/) allows commercial use with attribution, but all speakers have Mandarin as their first language and half are children. Add separately consented adult recordings across accents. Exclude [L2-ARCTIC](https://psi.engr.tamu.edu/l2-arctic-corpus/) and [Speak & Improve](https://researchdatasets.cambridge.org/datasets/speak-and-improve-corpus-2025) from commercial development without permission. The reports provide no reliable ZIPA Small iPhone benchmark or measured rate of missed learner errors. See the [tests still needed](../open-questions.md).
 
-**Cut list for v1:** AI conversation partner, overall percentage score, generated tips, content library or curriculum, leaderboards, accounts and cloud sync, languages beyond English, accent-ID gimmicks.
+## What Gemini’s follow-up changed
 
-## What is still missing before we decide features, flows and scope
-
-- **Demand and scale** (Gemini): how big each user group is, which countries, which languages people pay for.
-- **Learning evidence** (Gemini): does record-and-compare and shadowing actually improve pronunciation? How many repetitions? Does showing a pitch line help?
-- **Willingness to pay:** subscription vs one-time vs free with a paid tier, for a focused tool.
-- **Technical proof:** does ZIPA Small run fast on iPhone, and does it catch real learner errors (see risk 1 above)? This is a spike to build, not research to read.
-- **Minimum iPhone and iOS:** depends on whether we use SpeechTranscriber.
-- **Reference sources:** how good Apple's on-device voices are, and what users would import.
-
-## Follow-up prompts to paste
-
-Each prompt is complete on its own: paste it into the **same chat** where that AI wrote its report, so it also keeps its earlier work. Each one opens with context (what Ichido is, what is decided, what the other AI found) so the AI can go deeper instead of repeating itself. On GitHub, use the copy button at the top right of each box.
-
-### For Grok (the deepest one: uses its X access)
-
-```text
-CONTEXT
-I'm building Ichido, a native iPhone app for speaking and pronunciation practice. How it works: the user types or pastes their own sentence or passage (a "Practice"), records themselves (a "Take"), can compare against a model recording (a "Reference"), and gets feedback on sounds, rhythm and intonation. Everything runs on the phone, including the AI models: no audio ever leaves the device, no account. English first, Spanish next, more languages later. Solo developer.
-
-Decided so far:
-- No single "92% native" score. Feedback says which words and sounds need work, with a clear "not sure" state, and you can always hear your Take next to the Reference.
-- No AI conversation partner in version 1. Focus on the user's own real lines (interview answers, talks, exam answers) plus shadowing.
-- Simple, honest pricing (no billing tricks).
-
-What your first report found (thank you, it shaped these decisions): inflated or gameable scores are the #1 complaint (ELSA "90% native"); billing traps are the #1 reason people quit; shadowing and record-yourself are how people practise without apps; people want side-by-side reference comparison and custom phrases.
-What a second research AI (ChatGPT) found: competitors (ELSA, Speak, Praktika, BoldVoice, Loora, Duolingo Max, Babbel, Busuu, Pimsleur, Talkpal) mostly chase AI conversation; ELSA and Praktika reviews show silence or wrong words getting high scores; a small 2026 app, "Articulate: AI Pronunciation", already runs fully on-device and sells a cheap one-time Premium.
-
-WHAT I NEED NOW
-Your first report said X searches came back thin. Please go deeper on X this time, then Reddit and reviews to fill gaps. Use semantic and keyword search, replies and quote-posts, not only original posts, and search in other languages too (Vietnamese, Hindi/Hinglish, Spanish, Portuguese, Japanese, Korean, Arabic, Chinese). Good search angles: "ELSA" / "BoldVoice" / "Speak app" / "Praktika" / "Duolingo Max" with words like score, accurate, fake, cancel, refund, worth it; "shadowing" with record, app, compare; "pronunciation app" with privacy, offline; "IELTS speaking" with practice, app; "accent" with interview, meeting, "repeat yourself".
-
-For every claim give: a direct quote, a link to the post, its date, and the language or country if you can tell. Prefer posts from the last 12 months. If evidence is thin, say so instead of filling the gap.
-
-1. Real user complaints about pronunciation and speaking apps on X: the 15 strongest quotes, grouped by theme, with rough counts of how often each theme appears in what you searched.
-2. Wishes: posts where people say what they wish an app did. Quote them. Especially about feedback, references, progress and practising their own material.
-3. Competitor features people praise or hate, app by app (ELSA, BoldVoice, Speak, Praktika, Duolingo Max, Articulate, and any others people mention). One line each: what they love, what they hate, with a quote.
-4. The most vocal user groups: who posts most about this (for example Indian professionals, Vietnamese IELTS students, Brazilian developers, Japanese learners of English, English speakers learning Spanish or Japanese)? For each group: their goal, their main pain, example accounts or hashtags, and roughly how active they are.
-5. Trusted voices: accent coaches, teachers and creators on X that learners actually reply to and quote (not app marketing accounts). What do they tell learners to practise, and what do they say about apps and scores?
-6. Shadowing in practice: where do people get reference clips (YouTube, Netflix, podcasts, teachers' voice notes, text-to-speech)? What tools do they use to record and compare? What annoys them about that workflow?
-7. Money: what do people say about prices, one-time purchases vs subscriptions vs lifetime deals for these apps? Any price they call fair? Any posts about cancelling or refunds?
-8. Privacy and offline: does anyone choose or avoid an app because their voice is uploaded? Any reactions to on-device apps like Articulate?
-9. Accent goals: do learners want to sound "native" (usually American), or to be clear with their own accent? How do they react when an app treats their accent as a mistake? Include non-American English varieties (Indian, Nigerian, Filipino, Singaporean).
-10. Progress: when people say they want to see progress, what exactly do they mean? Scores over time, before/after recordings, specific sounds fixed?
-11. Your first report's summary was cut off after "Focus on transparent scoring, reference comparison, and short focused sessions". What came next?
-
-FORMAT
-Markdown with numbered sections matching the questions above. Quotes with links inline. A confidence level for each section. End with a "Surprises" section: anything that contradicts the decisions listed above.
-```
-
-### For ChatGPT
-
-```text
-CONTEXT
-This follows your deep-research report on Ichido (privacy-first, fully on-device pronunciation practice for iPhone: the user types their own text as a "Practice", records "Takes", optionally compares against a "Reference" clip, and gets feedback). Your report shaped our plan, thank you. Solo developer; English first, Spanish next.
-
-What we've taken from your report:
-- No single percentage score; per-word and per-sound feedback with "good / try again / not sure", always paired with something you can hear.
-- Tech direction: known text -> expected phones -> small phone model (ZIPA Small) -> forced alignment -> GOP-style confidence, plus pitch and timing DSP with DTW against the Reference. Apple's Foundation Models only for wording, never for scoring.
-- No AI conversation in v1.
-
-What a second research AI (Grok, learner voices from Reddit, X and reviews) found: the #1 complaint is inflated or inconsistent scores; billing traps are the #1 reason people quit; shadowing is the most common self-practice method; learners want detailed "how to fix it" advice (tongue, lips), natural reference voices, the ability to upload their own reference, and visible progress.
-
-Note: your source links were lost when I exported the report (they came out as broken "cite" markers). Please first list every source you used, numbered, as full Markdown links.
-
-FOLLOW-UP QUESTIONS
-Please search for current sources (late 2026), cite them with full links, and keep separating measured facts from your estimates.
-
-1. ZIPA risk. The ZIPA paper says its models smooth out variation and match dictionary pronunciations. Does that make ZIPA likely to MISS real learner errors (hearing the expected sound)? What published evidence exists on ZIPA, or similar phone models, for mispronunciation detection on L2 English speech (e.g. speechocean762, L2-ARCTIC results)? Which small models (under ~150 MB) are best specifically for mispronunciation detection, not phone recognition?
-2. Confirm ZIPA Small's licence and the size of the sherpa-onnx INT8 package, with links. Has anyone run it on iPhone (sherpa-onnx iOS or Core ML)? Any latency numbers?
-3. Any English text to phones, on-device. Users will type names, brands and jargon. What is the best on-device approach (CMUdict plus which G2P model; size; licence)? How should we handle words with several valid pronunciations, weak forms and reductions?
-4. Do we need Apple's SpeechTranscriber at all? The target text is known. Can forced alignment with the phone model also catch skipped, added or wrong words? What is the real device floor for SpeechTranscriber (reports say iPhone SE 2nd gen fails, iPhone 12 works)? If we drop it, what minimum iOS and iPhone would you recommend?
-5. Calibration data. Which labelled L2 English datasets can legally be used to tune scores in a paid app? Licences for speechocean762, L2-ARCTIC and any others.
-6. References. How good are Apple's on-device voices (AVSpeechSynthesizer premium/enhanced voices, Personal Voice) as a model to imitate for pronunciation? Any small on-device TTS with natural prosody and a licence fit for a paid app?
-7. Pitch tracking. Best on-device pitch tracker for speech in Swift (YIN, pYIN, CREPE-tiny or other): accuracy on speech, speed, licence.
-8. Repeatability. What is known about how much GOP-style scores swing when the same speaker says the same sentence several times? What thresholds or smoothing make "try again" stable?
-9. Pricing. What do focused pronunciation apps charge (one-time vs subscription; include Articulate, ELSA, BoldVoice)? Any public data on conversion or retention for one-time vs subscription in language apps?
-
-FORMAT
-Markdown, one section per question, with a short "recommendation for Ichido" line at the end of each.
-```
-
-### For Gemini (its first prompt; run when ready)
-
-```text
-CONTEXT
-I'm building Ichido, a native iPhone app for speaking and pronunciation practice. The user types their own sentence or passage (a "Practice"), records themselves (a "Take"), can compare against a model clip (a "Reference"), and gets feedback on sounds, rhythm and intonation. Everything runs on the phone; no audio leaves the device; no account. English first, Spanish next, more later. Solo developer.
-
-Two other research AIs already covered: (1) learner voices on Reddit and X: inflated scores and billing traps are the top complaints, shadowing is the main self-practice method; (2) competitor teardown and on-device tech: competitors chase AI conversation, a small on-device app ("Articulate: AI Pronunciation") exists, and honest scoring needs forced alignment plus calibration.
-
-Decided so far: no single percentage score; feedback you can hear; no AI conversation partner in v1; simple honest pricing.
-
-WHAT I NEED FROM YOU
-Please cite every claim with a full link and separate measured facts from estimates.
-
-1. App Store, Google Play and YouTube reviews of ELSA, BoldVoice, Speak, Praktika, Duolingo (speaking), Articulate and others: the top praise and complaints with rough counts, especially about score accuracy, feedback, references and pricing.
-2. Demand by language: rank Spanish, French, Japanese, Korean, German, Portuguese, Mandarin, Hindi and Arabic by demand for PRONUNCIATION practice (not general learning), with numbers (search volume, learner counts, app downloads) where possible.
-3. Demand by country for English pronunciation practice: which countries, how many learners, and how many people take IELTS, TOEFL or similar speaking tests each year.
-4. Learning research: does record-and-compare and shadowing improve pronunciation? How many repetitions and how long per session? Does showing a pitch contour or waveform help or confuse learners? Does per-sound feedback beat a single score?
-5. Pricing: what do reviews and any public data say about one-time vs subscription for language and pronunciation apps? Typical prices that users call fair.
-6. YouTube: the most-watched pronunciation and shadowing channels, and what their comments say learners struggle with.
-
-FORMAT
-Markdown, one section per question, a confidence level per section, and a final "What this means for Ichido" list.
-```
-
-## Gemini report
-
-*Not yet received. When it arrives, add a column to "Where the two reports agree", settle every **(after Gemini)** position, and update the draft product shape.*
+The first draft underestimated direct competition. The follow-up also changed three launch priorities. A [Japanese learner’s diary](https://dodofuka.com/bold-voice-300days/7123/) describes different words lighting up across Takes and manually isolating half a sentence. That makes phrase retry and repeatability worth testing together. Microphone failures belong in scoring tests because a lost consonant can look like a learner error. And Japan deserves a test of the coaching language itself, beyond translating buttons. The evidence for replacing the iPhone voice or charging at launch was much weaker. Both existing decisions stand.
