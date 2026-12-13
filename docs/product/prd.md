@@ -20,7 +20,7 @@ Defer multi-sentence scripts, courses, conversation, streaks, scheduled drills, 
 
 ## Four flows
 
-**Home** leads with **Use a clip**. It also offers **Try a sample**, **Write a sentence** and recent Practices. See the [screen and state specification](flows.md) for the design handoff. A **Practice** holds one sentence and an optional spoken **Reference**. A **Take** is the learner’s recording of that sentence or part of it. Keep listening, recording and **Review** on one screen. Changing confirmed words after saving audio starts a new Practice without copying Takes or inheriting the old Reference. Leave the original intact.
+**Home** leads with **Use a clip**. It also offers **Try a sample**, **Write a sentence** and recent Practices. See the [screen and state specification](#appendix-e--screens-and-states) for the design handoff. A **Practice** holds one sentence and an optional spoken **Reference**. A **Take** is the learner’s recording of that sentence or part of it. Keep listening, recording and **Review** on one screen. Changing confirmed words after saving audio starts a new Practice without copying Takes or inheriting the old Reference. Leave the original intact.
 
 ### 1. Choose one sentence
 
@@ -155,3 +155,64 @@ The [brief](brief.md) sets direction. The [decision log](../decisions.md) record
 | [#5](https://github.com/Gowtham1729/ichido/pull/5) · [Grok](https://github.com/Gowtham1729/ichido/blob/6d6a3f41032ae5899d92de1b1446c820b86d9c75/docs/product/grok-prd.md) | Separate manual practice, word timing and sound checks | One supported sound cannot establish a whole word. Leaving phrase practice must not erase recordings. |
 
 **How to read the [Mac experiment](https://github.com/Gowtham1729/ichido/blob/3ae9057ceeae05803836c7d4bbc6453b2cee6c7d/docs/research/lab-1-typed-text-check.md).** At a threshold selected after seeing results, 35 of 115 Takes received a hint. Of those hints, 20 pointed to a clear problem, seven to a smaller one and eight to a word rated fully acceptable. The method found 20 of 113 clear problem words. The [script](https://github.com/Gowtham1729/ichido/blob/3ae9057ceeae05803836c7d4bbc6453b2cee6c7d/docs/research/lab-1-typed-text-check.py) uses cached 16-bit Mac output, an age cutoff of 16 and dictionary-covered lines. The sample represents one first language. Use these results to design tests. They do not establish release accuracy.
+
+---
+
+## Appendix E · Screens and states
+
+The first internal build proves the clip-to-practice loop. Public v1 adds reliable word-based features and remains subject to the listener-tested release gate.
+
+### 1. Home
+
+**Normal:** Lead with Use a clip. Offer Try a sample and Write a sentence without an introductory tour. Recent Practices show the first few confirmed words or, for audio-only material, a date. Tapping a row opens Practice. No naming step is required.
+
+**Empty and offline:** Same actions with no history. Try a sample opens a bundled recording, with preset selection and text; it needs no picker, download, sign-in or microphone permission to preview. Nothing auto-plays. Ship a short original or rights-cleared recording with its source and licence documented.
+
+### 2. Choose a source
+
+**Import:** Use the system Files audio picker. Keep the app state when the picker is cancelled. Copy only the confirmed excerpt into permanent storage; clean temporary copies when done. Leave original files untouched.
+
+**Unavailable / error:** If a cloud-only item can't load offline, say so and offer another file or Try a sample. If audio is unreadable, unsupported, empty or unavailable, explain the issue and preserve the picker entry point. Local video and Share sheet intake are later candidates, not requirements.
+
+### 3. Choose and preview a line
+
+**Manual first:** Show playable audio immediately when ready. Set start and end, preview just the range, and offer time controls that work without precision gestures. Do not truncate silently. Show why a range can't be saved (empty or over the limit), and let the learner adjust it.
+
+**Suggestions:** When a supported local speech engine is ready, show detected lines in order. Tap to select, preview and refine the boundaries. Offer optional text correction. Late analysis can't move manually chosen boundaries or replace edits. Confirm only the selected excerpt and its words; do not save neighbouring sentences.
+
+**Missing speech model / wrong transcript:** Keep trim and preview available and offer Practise by ear. Save the excerpt without words. Whole-line recording and comparison still work offline. Let the learner confirm words later without silently attaching a delayed result.
+
+**Written alternative:** Type, paste or choose the editable example. If the paste has multiple sentences, choose one before confirming. Preview an optional matching Reference. Cancel keeps any existing Practice unchanged. If a confirmed line with saved audio changes, create a new Practice without copying Takes or automatically inheriting the old Reference.
+
+### 4. Practice and record
+
+**Ready:** Show the confirmed words, if any, and a labelled Reference playback control when present. Offer Record immediately. Installed text-to-speech is optional for written text and distinct from the Reference; lack of a voice never blocks recording.
+
+**First microphone permission:** Ask only after Record. If denied, offer Settings or retry when appropriate and keep preview, history and editing available. If no input is available, explain rather than pretending to record.
+
+**Recording:** Stop other playback. Clearly indicate recording, show elapsed time and limit, and keep the target fixed. Stop on interruption, backgrounding, route change or the time limit; retain usable interrupted audio as incomplete and do not resume automatically.
+
+**Saving:** Save audio before analysis. Show Play and Record again as soon as saved. If a write fails, keep prior saves, describe the failure and offer retry when possible. Never mark an unsaved Take as saved.
+
+### 5. Listen and compare
+
+**First Take:** Play the Take, or hear Reference then Take. Record again in the same Practice. After two complete Takes, Before and now plays the previous and current full Takes with clear labels. Without a Reference, omit only that comparison. With fewer than two eligible Takes, keep single playback available.
+
+**Word and phrase tools (public v1):** With confirmed words, select a word or short phrase, play it in context, and record a separate phrase Take. Return to the full sentence with the same focus. Where timing is uncertain, widen both excerpts to the same phrase or use labelled whole-line playback. The internal build and audio-only mode use whole recordings; neither promises selection within a saved Take.
+
+**Feedback states:** Pending, unavailable or uncertain sound analysis never blocks listening. Show at most one leading actionable cue supported by the checks, linked to audio. Abstain where evidence is missing; recognition mismatch alone says nothing about pronunciation. Late analysis belongs to its own Take, cannot interrupt playback and cannot change the focus. Experimental rhythm and intonation only belong in Reference comparison when separately validated.
+
+### 6. History, recall and deletion
+
+**Return:** Open a saved Practice from Home and restore its available Reference and Takes. Compare first and latest complete sentence Takes or choose an earlier one. Keep short phrase Takes distinct. Exclude incomplete or mismatched recordings from automatic comparisons; allow playback or deletion of usable incomplete clips.
+
+**Recall:** Where words exist, Hide words removes all textual and spoken accessibility clues until the user shows them or finishes a recall Take. An audio-only Practice does not need a Hide words control. A late result must not reveal hidden words.
+
+**Delete:** Confirm deletion of an entire Practice; delete its local copies and Takes, not the original file. Removing a Take or Reference affects only the selected material. Stop its playback and discard late results. Restore focus to a useful control or the Home empty state.
+
+### Check before design sign-off
+
+- Walk through first launch in airplane mode: sample, preview, permission, two Takes, comparison, reopen and delete. Repeat without a speech model.
+- Repeat with a personal local file: manual trim, suggestion if available, bad transcript, cancellation, unavailable cloud file, and no microphone permission.
+- Verify controls in VoiceOver and large text, from clip boundaries through return and deletion. Distinguish source, previous and current audio without colour or a graph.
+- Keep user audio, transcript and derived data on the phone. Speaker- and device-level pronunciation validation is separate; do not infer it from a successful recording loop.
