@@ -34,11 +34,13 @@ See the [synthesis](research/synthesis.md) for the evidence. The numbers below a
 
 ## Before launch
 
-### 5. What are the minimum iPhone and iOS version, and how large can the install be?
+### 5. How large can the install be, and does the public device floor stay at the internal one?
 
-**Recommendation.** Start testing on iPhone 12 with iOS 17. Bundle the English model if possible so the first Take works offline. Budget about 71 MB for ZIPA weights alone. Measure the full app before setting a size limit.
+The internal floor is decided: iPhone 12 and iOS 18, with the English model bundled. See the decision log.
 
-**What settles it.** Compare the oldest candidate phone with a newer one. Measure download and installed sizes, cold start, peak memory, battery and heat across 15 consecutive ten-second Takes. Target under one second from stop to Review for 95% of warm runs. Test a fresh install in airplane mode through history and deletion. Use those results to set the device floor and make the final size call.
+**Recommendation.** Measure the full app before setting a size limit. Budget about 71 MB for ZIPA weights alone. Keep the public floor at the internal one unless the measurements force a change.
+
+**What settles it.** Compare the oldest candidate phone with a newer one. Measure download and installed sizes, cold start, peak memory, battery and heat across 15 consecutive ten-second Takes. Target under one second from stop to Review for 95% of warm runs. Test a fresh install in airplane mode through history and deletion. Use those results to set the public device floor and make the final size call.
 
 ### 6. Are installed iPhone examples good enough?
 

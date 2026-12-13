@@ -22,7 +22,7 @@ Not because iOS has more users (Android has more worldwide). iPhone users pay mo
 ## Plan
 1. **Research.** Three deep-research reports go in `docs/research/`: Grok (learner voices on X and Reddit), ChatGPT Pro (competitor teardown and on-device speech tech on iPhone), Gemini (app store and YouTube reviews, demand by language, learning research).
 2. **Synthesis.** Turn the reports into the feature list, the 3 or 4 core flows, launch scope and a cut list, and the tech approach for English plus the path to more languages.
-3. **Design.** Screens, possibly explored in Claude Design.
+3. **Design.** Screens, possibly explored in Claude Design. The screen-level brief for the first internal build is [grok-prd.md](grok-prd.md).
 4. **Build** in SwiftUI.
 
 ## Prior work (older Ichido project)
