@@ -10,7 +10,7 @@ Ichido helps adults practise a line they heard without typing it. They can also 
 
 ## Release scope
 
-**First internal build.** Import local audio, trim one line by hand and preview it. Record twice without typing. Compare the line with a Take, then compare both Takes. Reopen and delete the Practice. Keep text entry and manual phrase retry. Test sentence detection and sound feedback in parallel.
+**First internal build.** Import local audio, trim one line by hand and preview it. Record twice without typing. Compare the line with a Take, then compare both Takes. Reopen and delete the Practice. Keep text entry. Do not require selecting or replaying a phrase within a saved Take in this build. Test sentence detection and sound feedback in parallel.
 
 **Public v1.** All four flows and reliable [pronunciation feedback](#what-feedback-means) are required. Keep the build internal until [listener tests](#appendix-c--release-checks) confirm that the feedback is accurate, consistent and useful on everyday sentences.
 
@@ -20,13 +20,15 @@ Defer multi-sentence scripts, courses, conversation, streaks, scheduled drills, 
 
 ## Four flows
 
-**Home** leads with **Use a clip**. It also offers **Write a sentence** and lists recent Practices. A **Practice** holds one sentence and an optional spoken **Reference**. A **Take** is the learner’s recording of that sentence or part of it. Keep listening, recording and **Review** on one screen.
+**Home** leads with **Use a clip**. It also offers **Try a sample**, **Write a sentence** and recent Practices. See the [screen and state specification](flows.md) for the design handoff. A **Practice** holds one sentence and an optional spoken **Reference**. A **Take** is the learner’s recording of that sentence or part of it. Keep listening, recording and **Review** on one screen. Changing confirmed words after saving audio starts a new Practice without copying Takes or inheriting the old Reference. Leave the original intact.
 
 ### 1. Choose one sentence
 
 **Use a clip**
 
-1. Import a local audio file the learner owns or has permission to use. Offer playback and trimming as soon as it opens, while Ichido transcribes it on the phone.
+**Try a sample** opens one short bundled recording with documented reuse rights, preset boundaries and confirmed words. The learner can hear it and reach the same Practice screen offline, without a file or speech model.
+
+1. Import a local audio file the learner owns or has permission to use. Offer playback and trimming as soon as it opens, while Ichido offers on-device transcription when supported and ready. Manual trim and whole-line practice never wait for transcription.
 2. Show detected sentences in order. Tap one to select it and hear exactly what will be kept. Adjust the start or end if needed and replay the selection. Show the words for that excerpt. Edit them only if they are wrong.
 3. Tap **Practise** to confirm the excerpt and its words. The excerpt becomes the Reference and the words become the target. Save only that line. Skip naming and filing.
 
@@ -74,7 +76,7 @@ Lead with one supported difference likely to affect understanding. Highlight at 
 
 Leave untested sounds unmarked. The absence of a correction never means “all clear”. For silence, a different sentence or an incomplete Take, offer another recording without judgements. If analysis fails, explain why feedback is missing. Keep **Play** and **Record again** available for saved audio.
 
-**Rhythm and intonation** belong only in a separate Reference comparison. Describe audible pauses and relative pitch changes where both clips match and the comparison has passed listener checks. Different emphasis is a choice. It never changes sound labels.
+**Rhythm and intonation** are experimental, in a separate Reference comparison only. They are not required for the internal build or public release. Describe audible pauses and relative pitch changes where both clips match and the comparison has passed listener checks. Different emphasis is a choice. It never changes sound labels.
 
 ---
 
@@ -123,7 +125,7 @@ Use [SpeechOcean762](https://www.openslr.org/101/) for initial calibration. Its 
 | Same label on repeat pairs listeners judged unchanged | At least 85% across five real readings per line |
 | Identical input, settings and engine version | Identical labels every run |
 
-Before the final evaluation, agree on minimum sample sizes and limits for missed errors, false **Good** labels and unanswered checks. On ordinary work and study sentences chosen without planting errors, measure how often a Take with a real issue receives a useful cue. Report counts and uncertainty by sound, speaker group and microphone. If a check fails for one group on a given input, disable it for everyone on that input. Never infer a learner’s accent to choose a rule.
+Define useful-cue coverage as the share of Takes with a listener-confirmed issue affecting intelligibility that receive at least one correct, actionable cue. Count each eligible Take once; report abstentions and counts. Before the final evaluation, lock coverage, minimum sample sizes and limits for missed errors, false **Good** labels and unanswered checks. The [evaluation plan](../open-questions.md#before-trusting-the-feedback) records proposed starting numbers, not validated release thresholds. On ordinary work and study sentences chosen without planting errors, measure how often a Take with a real issue receives a useful cue. Report counts and uncertainty by sound, speaker group and microphone. If a check fails for one group on a given input, disable it for everyone on that input. Never infer a learner’s accent to choose a rule.
 
 ## Appendix C · Release checks
 
@@ -132,7 +134,7 @@ Record the build, device, OS, enabled features, results and unresolved failures.
 | Evidence | What must be shown |
 |---|---|
 | **Clips** | With a local file, pick a detected sentence and complete the walkthrough without opening the keyboard. Verify the saved excerpt matches the preview after relaunch. Try an incorrect transcript, a clipped word, late results and manual trim without transcription. Check cancellation and disposal of the unused audio. |
-| **Practice** | From a fresh install in airplane mode, practise a local clip and a personal written line, relaunch, recall, compare and delete. Repeat with VoiceOver and large text. Exercise a missing voice and an unavailable [cloud-only file](https://developer.apple.com/documentation/technotes/tn3150-getting-ready-for-data-less-files). |
+| **Practice** | From a fresh install in airplane mode, practise the bundled clip without a speech model, then practise a local clip and a personal written line, relaunch, recall, compare and delete. Repeat with VoiceOver and large text. Exercise a missing voice and an unavailable [cloud-only file](https://developer.apple.com/documentation/technotes/tn3150-getting-ready-for-data-less-files). |
 | **Value** | Observe adults rehearse their own line using Ichido and their usual method. Alternate the order. With consent, time the steps from choosing a clip to hearing the intended line and starting the first Take. Note help needed, edits and whether learners can find the same words, explain a change and choose a Take. Include a trial without a cue and a later return. Keep their words and audio on the phone. |
 | **Speech** | Publish only when the enabled sound checks meet the agreed [accuracy, repeatability and coverage criteria](#appendix-b--pronunciation-research). After disabling any unreliable checks, measure coverage again on ordinary sentences. If too few real issues receive useful feedback, delay release. Validate timing and relative pitch separately. |
 | **Devices** | Test iPhone 12 and a newer phone before setting the [device and iOS minimums](../open-questions.md#before-launch). Try the phone mic, AirPods, a narrowband headset, input changes and interruptions. Measure install size, cold start, peak memory, heat and battery across 15 consecutive ten-second Takes. In a separate timing test, aim for usable Review within one second of Stop on 95% of warm runs. Time actual word playback readiness and feedback separately. |
