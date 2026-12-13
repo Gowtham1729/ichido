@@ -40,13 +40,40 @@ How often a hint appears on clear speech, where every hint is a mistake:
 
 **Silence and noise.** The model "hears" a vowel in pure silence, hum and taps. A loudness check must come before the model.
 
-**Word timing.** Starts are typically within 0.06 s of a second aligner. For learners, 90% of words are within 0.15 s at both ends. Word playback needs about 0.15 s of extra audio on each side.
+**Word playback.** We compared word positions with a second aligner, on the 115 adult test Takes. The last two columns show how often the played audio contains the whole word.
+
+| Words | Start and end both within 0.15 s | Word plus 0.15 s each side | With the words around it |
+|---|---|---|---|
+| Rated fine (485) | 92% | 97% | 99% |
+| Clear problem (113) | 74% | 86% | 97% |
+
+The words that matter most are the hardest to cut out. The second aligner can be wrong too.
+
+**Does the hint stay put?** Same recordings, slightly changed, at cut-off 14. Of the Takes with a hint before or after the change, the hint stayed on the same word in:
+
+| Change | One pass | Middle of five altered copies |
+|---|---|---|
+| Faint noise | 74% | 91% |
+| Moderate noise | 63% | 70% |
+| 0.01 s cut from the start | 69% | 81% |
+| 3% faster | 64% | 76% |
+
+On the tuning speakers the five-copy version helped less (52% to 76%). It did not change how many hints were right. Real repeats will vary more than this.
+
+**Example voices.** On 16 work sentences chosen for British-sounding words, the US Mac voice got 0 hints and the UK voice 3 (*schedule*, *after* twice). Adding the British "ah" and *schedule* with "sh" did not fix the UK voice. CMUdict is a US dictionary, so UK English needs its own work.
+
+**False "missing word" messages.** Learners who said every word would see one in 4% of Takes if only words of 4 letters or more count, and in 17% if all words count.
+
+**One pass or two methods?** Requiring the lab's recording method to agree as well did not raise the share of correct hints.
 
 ## What this does not tell us
 - The numbers are small. 35 hints from 23 people, all with the same first language, can easily move by 15 points.
 - The cut-off of 14 was picked after seeing the test results, so treat that row as hopeful until it is checked on new speakers.
 - The recordings are short, read aloud and clean. Real Takes on an iPhone will differ.
-- Nothing here measures whether the same person, saying the same thing again, gets the same hint.
+- Nothing here measures a person repeating a line. The test above only alters one recording.
+- The test lines were short: up to 10 words for learners. Takes with more than 7 words got hints twice as often (39% against 21%), so longer lines will probably get more.
 - The Indian and Scottish results come from one voice each.
+
+At word level, the hint points to 20 of 113 clear-problem words (18%). A random word in these Takes has a clear problem 16% of the time, against 57% for hinted words.
 
 Data: [SpeechOcean762](https://www.openslr.org/101/) and [CMU ARCTIC](http://festvox.org/cmu_arctic/). Dictionary: [CMUdict](https://github.com/cmusphinx/cmudict).
