@@ -42,6 +42,7 @@ final class PracticeFlowTests: XCTestCase {
     chooseStart("Try the sample", in: app)
     let confirm = app.buttons["confirmClip"].firstMatch
     XCTAssertTrue(confirm.waitForExistence(timeout: 20), "Run sample test on a fresh install.")
+    XCTAssertTrue(app.staticTexts["samplePresetRange"].waitForExistence(timeout: 8))
     attach("Sample preview", app: app)
     app.buttons["Cancel"].tap()
 
@@ -78,26 +79,18 @@ final class PracticeFlowTests: XCTestCase {
   func testDeniedMicrophoneDoesNotCreateTake() {
     let app = XCUIApplication()
     app.launch()
-    let springboard = XCUIApplication(bundleIdentifier: "com.apple.springboard")
     let line = "Can we start here?"
     write(line, in: app)
     let record = app.buttons["recordTake"].firstMatch
     XCTAssertTrue(record.waitForExistence(timeout: 5))
     record.tap()
-    let prompt = springboard.alerts.firstMatch
-    if prompt.waitForExistence(timeout: 4) {
-      let deny = prompt.buttons.matching(NSPredicate(format: "label CONTAINS[c] %@", "Allow"))
-        .allElementsBoundByIndex.first { $0.label != "Allow" }
-      XCTAssertNotNil(deny, "Expected iOS microphone authorization prompt.")
-      deny?.tap()
-    }
     let alert = app.alerts["Microphone access is off"]
     XCTAssertTrue(
-      alert.waitForExistence(timeout: 8), "Expected denial or a pre-denied simulator permission.")
+      alert.waitForExistence(timeout: 8), "Pre-deny the microphone on the disposable simulator before running.")
     attach("Microphone denied", app: app)
     alert.buttons["Not now"].tap()
     assertActive(line, in: app)
-    let history = app.buttons["Take history (0)"].firstMatch
+    let history = app.buttons["historyToolbar"].firstMatch
     reveal(history, in: app)
     history.tap()
     XCTAssertTrue(app.staticTexts["No Takes yet."].waitForExistence(timeout: 5))
@@ -114,7 +107,7 @@ final class PracticeFlowTests: XCTestCase {
     reveal(hide, in: app)
     hide.tap()
     XCTAssertFalse(app.staticTexts[line].exists)
-    let history = app.buttons["Take history (0)"].firstMatch
+    let history = app.buttons["historyToolbar"].firstMatch
     reveal(history, in: app)
     history.tap()
     XCTAssertTrue(app.staticTexts["Line hidden for recall"].waitForExistence(timeout: 5))

@@ -7,6 +7,20 @@ struct Take: Codable, Identifiable, Equatable {
   let file: String
   let partial: Bool
   let created: Date
+
+  var createdLabel: String { SavedDateLabel.format(created) }
+}
+
+private enum SavedDateLabel {
+  private static let formatter: DateFormatter = {
+    let formatter = DateFormatter()
+    formatter.dateStyle = .medium
+    formatter.timeStyle = .medium
+    formatter.doesRelativeDateFormatting = true
+    return formatter
+  }()
+
+  static func format(_ date: Date) -> String { formatter.string(from: date) }
 }
 
 enum PracticeMode: String, Codable {
@@ -42,7 +56,7 @@ struct Practice: Codable, Identifiable, Equatable {
     return !sample && reference != nil && title.hasPrefix("Practice by ear · ")
   }
 
-  var createdLabel: String { created.formatted(date: .abbreviated, time: .standard) }
+  var createdLabel: String { SavedDateLabel.format(created) }
   var libraryDetail: String {
     [clipOrigin?.rangeLabel, createdLabel].compactMap { $0 }.joined(separator: " · ")
   }

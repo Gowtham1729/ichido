@@ -109,6 +109,11 @@ struct ClipPicker: View {
         Text(Self.sampleLine).font(.title2.weight(.semibold))
         Text("Included with the app · Synthetic voice.")
           .foregroundStyle(.secondary)
+        if ready {
+          Text("Preset selection: \(seconds(start))–\(seconds(end))")
+            .font(.caption).foregroundStyle(.secondary)
+            .accessibilityIdentifier("samplePresetRange")
+        }
       }
       .padding(.vertical, 6)
     }
