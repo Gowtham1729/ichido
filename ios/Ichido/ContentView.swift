@@ -276,83 +276,89 @@ struct ContentView: View {
 
   @ViewBuilder private var practicePage: some View {
     if let p = active {
-      List {
-        Section {
-          VStack(alignment: .leading, spacing: 12) {
-            Label(
-              p.reference == nil ? "WRITTEN LINE" : p.sample ? "SAMPLE LINE" : "FROM YOUR CLIP",
-              systemImage: "quote.opening"
-            ).font(.caption.weight(.bold)).foregroundStyle(Color.accentColor)
-            let byEar = p.title.hasPrefix(ClipPicker.audioOnlyTitlePrefix)
-            Text(byEar ? "Practice by ear" : hideWords ? "Say the line from memory." : p.title)
-              .accessibilityIdentifier("activeLine").font(.title.weight(.semibold)).fixedSize(
-                horizontal: false, vertical: true)
-            if byEar {
-              Text("Listen to the reference, then record your version.").foregroundStyle(.secondary)
-            } else {
+      VStack(spacing: 0) {
+        List {
+          Section {
+            VStack(alignment: .leading, spacing: 12) {
+              Label(
+                p.reference == nil ? "WRITTEN LINE" : p.sample ? "SAMPLE LINE" : "FROM YOUR CLIP",
+                systemImage: "quote.opening"
+              ).font(.caption.weight(.bold)).foregroundStyle(Color.accentColor)
+              let byEar = p.title.hasPrefix(ClipPicker.audioOnlyTitlePrefix)
+              Text(byEar ? "Practice by ear" : hideWords ? "Say the line from memory." : p.title)
+                .accessibilityIdentifier("activeLine").font(.title.weight(.semibold)).fixedSize(
+                  horizontal: false, vertical: true)
+              if byEar {
+                Text("Listen to the reference, then record your version.").foregroundStyle(
+                  .secondary)
+              } else {
+                Button {
+                  hideWords.toggle()
+                } label: {
+                  Label(
+                    hideWords ? "Show words" : "Hide words",
+                    systemImage: hideWords ? "eye" : "eye.slash")
+                }.buttonStyle(.bordered)
+              }
+            }.padding(.vertical, 8)
+          }
+          if let pending = unsaved, pending.owner != p.id {
+            Section("Take not saved") {
+              Button("Return to the unsaved Take") { open(pending.owner) }
+            }
+          }
+          if let unsaved, unsaved.owner == p.id {
+            Section("Take not saved") {
+              Text(
+                "Your recording is still available for this session. Free some space and try again."
+              )
+              Button("Retry saving") { persist(unsaved) }
+              Button("Discard unsaved Take", role: .destructive) {
+                try? FileManager.default.removeItem(at: unsaved.file)
+                self.unsaved = nil
+              }
+            }
+          }
+          if let note { Section { Label(note, systemImage: "info.circle").font(.subheadline) } }
+          Section("Listen") {
+            if let ref = p.reference { listen("Play reference", [ref]) }
+            if let take = p.completeTakes.last { listen("Play Take \(take.number)", [take.file]) }
+            if p.reference == nil && p.takes.isEmpty {
+              Text("Record your first Take to hear it here.").foregroundStyle(.secondary)
+            }
+            if audio.isPlaying {
               Button {
-                hideWords.toggle()
+                audio.stopPlaying()
               } label: {
-                Label(
-                  hideWords ? "Show words" : "Hide words",
-                  systemImage: hideWords ? "eye" : "eye.slash")
-              }.buttonStyle(.bordered)
-            }
-          }.padding(.vertical, 8)
-        }
-        if let pending = unsaved, pending.owner != p.id {
-          Section("Take not saved") {
-            Button("Return to the unsaved Take") { open(pending.owner) }
-          }
-        }
-        if let unsaved, unsaved.owner == p.id {
-          Section("Take not saved") {
-            Text(
-              "Your recording is still available for this session. Free some space and try again.")
-            Button("Retry saving") { persist(unsaved) }
-            Button("Discard unsaved Take", role: .destructive) {
-              try? FileManager.default.removeItem(at: unsaved.file)
-              self.unsaved = nil
+                Label("Stop playback", systemImage: "stop.fill")
+              }
             }
           }
-        }
-        if let note { Section { Label(note, systemImage: "info.circle").font(.subheadline) } }
-        Section("Listen") {
-          if let ref = p.reference { listen("Play reference", [ref]) }
-          if let take = p.completeTakes.last { listen("Play Take \(take.number)", [take.file]) }
-          if p.reference == nil && p.takes.isEmpty {
-            Text("Record your first Take to hear it here.").foregroundStyle(.secondary)
+          let complete = p.completeTakes
+          if let latest = complete.last {
+            Section("Compare") {
+              if let ref = p.reference {
+                listen("Reference, then Take \(latest.number)", [ref, latest.file])
+              }
+              if let (prev, now) = p.practiceComparison {
+                listen(
+                  "Before and now: Take \(prev.number), then \(now.number)", [prev.file, now.file])
+              }
+            }
           }
-          if audio.isPlaying {
+          Section {
             Button {
               audio.stopPlaying()
+              panel = .history(p.id)
             } label: {
-              Label("Stop playback", systemImage: "stop.fill")
+              Label("Take history (\(p.takes.count))", systemImage: "clock.arrow.circlepath")
             }
           }
         }
-        let complete = p.completeTakes
-        if let latest = complete.last {
-          Section("Compare") {
-            if let ref = p.reference {
-              listen("Reference, then Take \(latest.number)", [ref, latest.file])
-            }
-            if let (prev, now) = p.practiceComparison {
-              listen(
-                "Before and now: Take \(prev.number), then \(now.number)", [prev.file, now.file])
-            }
-          }
-        }
-        Section {
-          Button {
-            audio.stopPlaying()
-            panel = .history(p.id)
-          } label: {
-            Label("Take history (\(p.takes.count))", systemImage: "clock.arrow.circlepath")
-          }
-        }
-      }
-      .safeAreaInset(edge: .bottom) {
+        // Do not overlay the Record button on scrollable rows. On a compact
+        // display that can leave the underlying History accessibility target
+        // reporting hittable while a tap actually lands on Record.
+        .clipped()
         Button {
           start(p.id)
         } label: {
@@ -365,6 +371,17 @@ struct ContentView: View {
         .padding(.horizontal).padding(.vertical, 6).background(.bar)
       }
       .navigationTitle("Practice")
+      .toolbar {
+        ToolbarItem(placement: .topBarTrailing) {
+          Button {
+            audio.stopPlaying()
+            panel = .history(p.id)
+          } label: {
+            Label("Take history", systemImage: "clock.arrow.circlepath")
+          }
+          .accessibilityIdentifier("historyToolbar")
+        }
+      }
     } else {
       VStack(spacing: 18) {
         Image(systemName: "waveform").font(.largeTitle).foregroundStyle(Color.accentColor)
