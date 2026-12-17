@@ -10,15 +10,7 @@ struct EchoComparison: View {
   @Environment(\.colorScheme) private var colorScheme
 
   var body: some View {
-    VStack(alignment: .leading, spacing: 12) {
-      track(
-        title: "Reference", detail: hasReference ? "Plays first" : "No reference attached",
-        filled: false, id: "echoReference")
-      track(
-        title: latestTakeNumber.map { "Take \($0)" } ?? "Your Take",
-        detail: latestTakeNumber == nil ? "No complete Take yet" : hasReference ? "Plays second" : "Latest complete Take",
-        filled: latestTakeNumber != nil, id: "echoLatestTake")
-
+    VStack(alignment: .leading, spacing: 8) {
       if hasReference, let latestTakeNumber {
         Button(action: playBoth) {
           Label("Play both in order", systemImage: "play.fill")
@@ -29,6 +21,17 @@ struct EchoComparison: View {
         .accessibilityIdentifier("echoPlayBoth")
         .accessibilityHint("Plays the reference, then Take \(latestTakeNumber).")
       }
+      track(
+        title: "Reference",
+        detail: hasReference
+          ? (latestTakeNumber == nil ? "Ready to listen" : "Plays first")
+          : "No reference attached",
+        filled: false, id: "echoReference")
+      track(
+        title: latestTakeNumber.map { "Latest Take \($0)" } ?? "Your Take",
+        detail: latestTakeNumber == nil
+          ? "No complete Take yet" : (hasReference ? "Plays second" : "Ready to listen"),
+        filled: latestTakeNumber != nil, id: "echoLatestTake")
     }
     .padding(.vertical, 4)
     .accessibilityElement(children: .contain)
@@ -52,7 +55,7 @@ struct EchoComparison: View {
     }
     .foregroundStyle(foreground)
     .padding(.horizontal, 14)
-    .padding(.vertical, 12)
+    .padding(.vertical, 8)
     .frame(maxWidth: .infinity, alignment: .leading)
     .background {
       if filled {

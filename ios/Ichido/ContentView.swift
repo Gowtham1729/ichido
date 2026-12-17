@@ -654,7 +654,10 @@ private struct HistoryView: View {
                   Image(systemName: "minus.circle")
                 }
               }
-              .accessibilityLabel("Delete Take \(take.number), \(take.createdLabel)")
+              .accessibilityLabel(
+                take.partial
+                  ? "Delete partial Take \(take.number), \(take.createdLabel)"
+                  : "Delete Take \(take.number), \(take.createdLabel)")
               .accessibilityIdentifier("edit-take-\(take.number)")
             } else {
               Button {
@@ -723,9 +726,9 @@ private struct HistoryView: View {
     VStack(alignment: .leading, spacing: 3) {
       Text("Take \(take.number)")
       if take.partial {
-        Text("Partial · interrupted").font(.caption).foregroundStyle(.secondary)
+        Text("Partial · interrupted").font(.caption).foregroundStyle(Color.secondary)
       }
-      Text(take.createdLabel).font(.caption).foregroundStyle(.secondary)
+      Text(take.createdLabel).font(.caption).foregroundStyle(Color.secondary)
     }
     .fixedSize(horizontal: false, vertical: true)
   }
