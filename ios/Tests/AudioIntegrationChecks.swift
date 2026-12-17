@@ -75,6 +75,58 @@ struct AudioIntegrationChecks {
       "PASS: trim duration and audio-content isolation; min/max and invalid ranges; Reference ownership; original unchanged"
     )
 
+    let namedPaths = directory.appendingPathComponent("private-source-folder")
+    try FileManager.default.createDirectory(at: namedPaths, withIntermediateDirectories: false)
+    let namedSources = ["First meeting.wav", "Second meeting.wav"].map { label in
+      namedPaths.appendingPathComponent(label)
+    }
+    let firstSelection = directory.appendingPathComponent("named-first.m4a")
+    let secondSelection = directory.appendingPathComponent("named-second.m4a")
+    let selectionFiles = [firstSelection, secondSelection]
+    try writeFixture(at: namedSources[0])
+    try writeFixture(at: namedSources[1], firstAmplitude: 0.2)
+    for (input, output) in zip(namedSources, selectionFiles) {
+      try await PracticeAudio.exportSegment(from: input, start: 1.125, end: 2.375, to: output)
+    }
+
+    let importedDir = directory.appendingPathComponent("named-practices")
+    let imported = PracticeStore(directory: importedDir)
+    let namedIDs = try zip(namedSources, selectionFiles).map { pair in
+      try imported.makeClip(from: pair.0, excerpt: pair.1, start: 1.125, end: 2.375)
+    }
+    guard let firstPreview = imported.practice(namedIDs[0]),
+      let secondPreview = imported.practice(namedIDs[1]),
+      let firstReference = firstPreview.reference, let secondReference = secondPreview.reference
+    else { throw CheckFailure("same-range imports did not retain both saved Practices") }
+    try check(firstPreview.isByEar && secondPreview.isByEar, "imports are not in by-ear mode")
+    try check(
+      firstPreview.title == namedSources[0].lastPathComponent
+        && secondPreview.title == namedSources[1].lastPathComponent, "clip labels lost their file names")
+    try check(
+      firstPreview.clipOrigin?.start == secondPreview.clipOrigin?.start
+        && firstPreview.clipOrigin?.end == secondPreview.clipOrigin?.end, "fixture ranges differ")
+    try check(
+      firstPreview.previewAccessibilityLabel != secondPreview.previewAccessibilityLabel
+        && firstPreview.previewAccessibilityID != secondPreview.previewAccessibilityID,
+      "same-range imports have indistinguishable accessible rows")
+    try check(secondPreview.previewAccessibilityLabel.contains(secondPreview.createdLabel),
+              "accessible preview has no localized save timestamp")
+    let distinctA = try rms(imported.url(for: firstReference))
+    let distinctB = try rms(imported.url(for: secondReference))
+    try check(distinctB > distinctA * 3, "second named Practice points to the first clip")
+    // ContentView uses the same read-only lookup to preview a saved Practice.
+    try check(imported.activeID == namedIDs[1], "previewing the first clip changed the active Practice")
+    let restarted = PracticeStore(directory: importedDir)
+    try check(restarted.practice(namedIDs[0]) == firstPreview && restarted.practice(namedIDs[1]) == secondPreview,
+              "clip metadata or preview lookup did not survive relaunch")
+    try check(restarted.activeID == namedIDs[1], "active Practice changed across relaunch")
+    try restarted.activate(namedIDs[0])
+    try check(restarted.activeID == namedIDs[0], "explicitly opening the first Practice did not activate it")
+    let storedMetadata = try String(
+      contentsOf: importedDir.appendingPathComponent("Library.json"), encoding: .utf8)
+    try check(!storedMetadata.contains("private-source-folder"), "saved metadata contains the source path")
+    print("PASS: same-range clips have distinct accessible previews, remain independent, and preserve active Practice across relaunch")
+
     let player = PracticeAudio()
     player.preview(source, start: 19.625, end: 20.875)
     for _ in 0..<60 where !player.isPlaying && player.issue == nil {
@@ -90,7 +142,7 @@ struct AudioIntegrationChecks {
     if try !assertion() { throw CheckFailure(message) }
   }
 
-  static func writeFixture(at url: URL) throws {
+  static func writeFixture(at url: URL, firstAmplitude: Float = 0.05) throws {
     let sampleRate = 24_000
     let format = AVAudioFormat(standardFormatWithSampleRate: Double(sampleRate), channels: 1)!
     let file = try AVAudioFile(forWriting: url, settings: format.settings)
@@ -98,7 +150,7 @@ struct AudioIntegrationChecks {
     buffer.frameLength = AVAudioFrameCount(sampleRate)
     let channel = buffer.floatChannelData![0]
     for second in 0..<34 {
-      let amplitude: Float = second < 17 ? 0.05 : 0.35
+      let amplitude: Float = second < 17 ? firstAmplitude : 0.35
       for frame in 0..<sampleRate {
         channel[frame] = amplitude * sin(2 * .pi * 440 * Float(frame) / Float(sampleRate))
       }

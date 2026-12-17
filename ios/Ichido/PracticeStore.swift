@@ -9,6 +9,21 @@ struct Take: Codable, Identifiable, Equatable {
   let created: Date
 }
 
+enum PracticeMode: String, Codable {
+  case written, sample, byEar
+}
+
+struct ClipOrigin: Codable, Equatable {
+  let filename: String?
+  let start: Double
+  let end: Double
+
+  var rangeLabel: String {
+    let format = FloatingPointFormatStyle<Double>.number.precision(.fractionLength(1...2))
+    return "\(start.formatted(format))–\(end.formatted(format)) s"
+  }
+}
+
 struct Practice: Codable, Identifiable, Equatable {
   let id: UUID
   let title: String
@@ -17,6 +32,26 @@ struct Practice: Codable, Identifiable, Equatable {
   var takes: [Take]
   let created: Date
   fileprivate var nextTakeNumber: Int
+  // Optional only for decoding snapshots written before these fields existed.
+  fileprivate let mode: PracticeMode?
+  let clipOrigin: ClipOrigin?
+
+  var isByEar: Bool {
+    if let mode { return mode == .byEar }
+    // Old clip imports carried a reference and stored the range in the title.
+    return !sample && reference != nil && title.hasPrefix("Practice by ear · ")
+  }
+
+  var createdLabel: String { created.formatted(date: .abbreviated, time: .standard) }
+  var libraryDetail: String {
+    [clipOrigin?.rangeLabel, createdLabel].compactMap { $0 }.joined(separator: " · ")
+  }
+  var takeCountLabel: String { "\(takes.count) \(takes.count == 1 ? "Take" : "Takes")" }
+  var previewAccessibilityLabel: String {
+    [title, clipOrigin?.rangeLabel, createdLabel, takeCountLabel]
+      .compactMap { $0 }.joined(separator: ", ")
+  }
+  var previewAccessibilityID: String { "preview-" + id.uuidString }
 
   var completeTakes: [Take] { takes.filter { !$0.partial } }
 
@@ -89,16 +124,32 @@ final class PracticeStore: ObservableObject {
       #endif
       if files.fileExists(atPath: database.path) {
         let state = try JSONDecoder().decode(Snapshot.self, from: Data(contentsOf: database))
+        guard Set(state.practices.map(\.id)).count == state.practices.count,
+          state.activeID == nil || state.practices.contains(where: { $0.id == state.activeID }),
+          Self.references(in: state.practices).allSatisfy(Self.isLocalFilename)
+        else { throw PracticeStoreError.unavailable }
         practices = state.practices
         pendingAudioDeletion = state.pendingAudioDeletion ?? []
-        activeID = state.activeID.flatMap { id in practices.contains { $0.id == id } ? id : nil }
+        activeID = state.activeID
+        canWrite = true
+        do { try finishPendingDeletions() } catch { issue = error.localizedDescription }
+        try? reconcileUncommittedAudio()
+      } else {
+        // Record a reliable empty snapshot before the first audio copy. A missing
+        // database alongside existing media is not evidence of an empty Library.
+        guard try generatedMedia().isEmpty else {
+          throw PracticeStoreError.unavailable
+        }
+        canWrite = true
+        try commit([], activeID: nil)
       }
-      canWrite = true
-      do { try finishPendingDeletions() } catch { issue = error.localizedDescription }
     } catch {
+      canWrite = false
       issue = PracticeStoreError.unavailable.localizedDescription
     }
   }
+
+  func practice(_ id: UUID) -> Practice? { practices.first { $0.id == id } }
 
   func activate(_ id: UUID) throws {
     guard practices.contains(where: { $0.id == id }) else {
@@ -109,7 +160,27 @@ final class PracticeStore: ObservableObject {
 
   @discardableResult
   func make(title: String, referenceURL: URL?, sample: Bool = false) throws -> UUID {
+    try make(
+      title: title, referenceURL: referenceURL, mode: sample ? .sample : .written, clipOrigin: nil)
+  }
+
+  @discardableResult
+  func makeClip(from source: URL, excerpt: URL, start: Double, end: Double) throws -> UUID {
+    guard start.isFinite, end.isFinite, start >= 0, end > start else {
+      throw PracticeStoreError.emptyAudio
+    }
+    let filename = source.lastPathComponent.components(separatedBy: .controlCharacters)
+      .joined().trimmingCharacters(in: .whitespacesAndNewlines)
+    let origin = ClipOrigin(filename: filename.isEmpty ? nil : filename, start: start, end: end)
+    return try make(
+      title: origin.filename ?? "Audio clip", referenceURL: excerpt, mode: .byEar, clipOrigin: origin)
+  }
+
+  private func make(
+    title: String, referenceURL: URL?, mode: PracticeMode, clipOrigin: ClipOrigin?
+  ) throws -> UUID {
     try requireWritable()
+    let sample = mode == .sample
     if sample, let existing = practices.first(where: \.sample) {
       if existing.id != activeID { try commit(practices, activeID: existing.id) }
       return existing.id
@@ -122,7 +193,7 @@ final class PracticeStore: ObservableObject {
     let copiedFile = try referenceURL.map(copyAudio)
     let practice = Practice(
       id: UUID(), title: title, reference: copiedFile, sample: sample,
-      takes: [], created: Date(), nextTakeNumber: 1
+      takes: [], created: Date(), nextTakeNumber: 1, mode: mode, clipOrigin: clipOrigin
     )
     do { try commit(practices + [practice], activeID: practice.id) } catch {
       if let copiedFile { try? files.removeItem(at: url(for: copiedFile)) }
@@ -175,12 +246,50 @@ final class PracticeStore: ObservableObject {
   }
 
   func url(for filename: String) -> URL {
-    guard filename == (filename as NSString).lastPathComponent, !filename.isEmpty,
-      filename != ".", filename != ".."
-    else {
-      return directory.appendingPathComponent("MissingAudio", isDirectory: false)
+    directory.appendingPathComponent(
+      Self.isLocalFilename(filename) ? filename : "MissingAudio", isDirectory: false)
+  }
+
+  private nonisolated static func isLocalFilename(_ name: String) -> Bool {
+    name == (name as NSString).lastPathComponent && !name.isEmpty && name != "." && name != ".."
+  }
+
+  private static let mediaPrefix = "IchidoAudio-"
+  private static let mediaExtensions: Set<String> = ["m4a", "caf"]
+
+  private static func isGeneratedMedia(_ name: String) -> Bool {
+    guard isLocalFilename(name),
+      mediaExtensions.contains((name as NSString).pathExtension.lowercased())
+    else { return false }
+    let stem = (name as NSString).deletingPathExtension
+    let identifier = stem.hasPrefix(mediaPrefix) ? String(stem.dropFirst(mediaPrefix.count)) : stem
+    // The previous store used unprefixed UUIDs with these same audio extensions.
+    return UUID(uuidString: identifier) != nil
+  }
+
+  private static func references(in practices: [Practice]) -> Set<String> {
+    Set(practices.flatMap { practice in
+      practice.takes.map(\.file) + (practice.reference.map { [$0] } ?? [])
+    })
+  }
+
+  private func generatedMedia() throws -> [URL] {
+    try files.contentsOfDirectory(
+      at: directory, includingPropertiesForKeys: [.isRegularFileKey, .isSymbolicLinkKey]
+    ).filter { file in
+      guard Self.isGeneratedMedia(file.lastPathComponent),
+        let properties = try? file.resourceValues(forKeys: [.isRegularFileKey, .isSymbolicLinkKey])
+      else { return false }
+      return properties.isRegularFile == true && properties.isSymbolicLink == false
     }
-    return directory.appendingPathComponent(filename, isDirectory: false)
+  }
+
+  private func reconcileUncommittedAudio() throws {
+    let retained = Self.references(in: practices).union(pendingAudioDeletion)
+    for file in try generatedMedia() where !retained.contains(file.lastPathComponent) {
+      // Retry naturally on the next valid launch if the file cannot be removed yet.
+      try? unlink(file)
+    }
   }
 
   private func requireWritable() throws {
@@ -193,8 +302,9 @@ final class PracticeStore: ObservableObject {
     else {
       throw PracticeStoreError.emptyAudio
     }
-    let ext = source.pathExtension
-    let name = UUID().uuidString + (ext.isEmpty ? "" : "." + ext)
+    let ext = source.pathExtension.lowercased()
+    guard Self.mediaExtensions.contains(ext) else { throw PracticeStoreError.emptyAudio }
+    let name = Self.mediaPrefix + UUID().uuidString + "." + ext
     do {
       let destination = url(for: name)
       try files.copyItem(at: source, to: destination)
@@ -215,13 +325,9 @@ final class PracticeStore: ObservableObject {
   private func finishPendingDeletions() throws {
     guard !pendingAudioDeletion.isEmpty else { return }
     var remaining: [String] = []
-    let referenced = Set(practices.flatMap { practice in
-      practice.takes.map(\.file) + (practice.reference.map { [$0] } ?? [])
-    })
+    let referenced = Self.references(in: practices)
     for name in pendingAudioDeletion {
-      guard !referenced.contains(name),
-        UUID(uuidString: (name as NSString).deletingPathExtension) != nil
-      else { continue }
+      guard !referenced.contains(name), Self.isGeneratedMedia(name) else { continue }
       do {
         try unlink(url(for: name))
       } catch {

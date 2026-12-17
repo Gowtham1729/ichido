@@ -53,7 +53,7 @@ struct ContentView: View {
     }
   }
   private var active: Practice? { store.practices.first { $0.id == store.activeID } }
-  private func practice(_ id: UUID) -> Practice? { store.practices.first { $0.id == id } }
+  private func practice(_ id: UUID) -> Practice? { store.practice(id) }
 
   var body: some View {
     TabView(selection: $page) {
@@ -234,15 +234,16 @@ struct ContentView: View {
             HStack {
               VStack(alignment: .leading, spacing: 5) {
                 Text(p.title).font(.headline).foregroundStyle(.primary)
-                Text("\(p.takes.count) \(p.takes.count == 1 ? "Take" : "Takes") · Preview").font(
-                  .subheadline
-                ).foregroundStyle(.secondary)
+                Text(p.libraryDetail).font(.caption).foregroundStyle(.secondary)
+                Text(p.takeCountLabel).font(.subheadline).foregroundStyle(.secondary)
               }
               Spacer()
               Image(systemName: "chevron.right").font(.caption).foregroundStyle(.secondary)
             }
           }
-          .accessibilityIdentifier("preview-\(p.title)")
+          .accessibilityLabel(p.previewAccessibilityLabel)
+          .accessibilityHint("Previews this Practice without changing the active one")
+          .accessibilityIdentifier(p.previewAccessibilityID)
           .swipeActions { Button("Delete", role: .destructive) { deleteID = p.id } }
           .accessibilityAction(named: "Delete Practice") { deleteID = p.id }
         }
@@ -284,11 +285,15 @@ struct ContentView: View {
                 p.reference == nil ? "WRITTEN LINE" : p.sample ? "SAMPLE LINE" : "FROM YOUR CLIP",
                 systemImage: "quote.opening"
               ).font(.caption.weight(.bold)).foregroundStyle(Color.accentColor)
-              let byEar = p.title.hasPrefix(ClipPicker.audioOnlyTitlePrefix)
+              let byEar = p.isByEar
               Text(byEar ? "Practice by ear" : hideWords ? "Say the line from memory." : p.title)
                 .accessibilityIdentifier("activeLine").font(.title.weight(.semibold)).fixedSize(
                   horizontal: false, vertical: true)
               if byEar {
+                if p.clipOrigin != nil {
+                  Text(p.title).font(.headline)
+                  Text(p.libraryDetail).font(.caption).foregroundStyle(.secondary)
+                }
                 Text("Listen to the reference, then record your version.").foregroundStyle(
                   .secondary)
               } else {
@@ -430,7 +435,7 @@ struct ContentView: View {
         Label("RECORDING", systemImage: "mic.fill").font(.headline).foregroundStyle(.red)
           .accessibilityAddTraits(.isHeader)
         if let id = recordOwner, let p = practice(id) {
-          let title = p.title.hasPrefix(ClipPicker.audioOnlyTitlePrefix)
+          let title = p.isByEar
             ? "Practice by ear"
             : (hideWords ? "Say the line from memory" : p.title)
           Text(title).font(.largeTitle.weight(.semibold))
@@ -559,12 +564,15 @@ private struct HistoryView: View {
   @Environment(\.dismiss) private var dismiss
   @State private var removal: Take?
   @State private var issue: String?
-  private var current: Practice? { store.practices.first { $0.id == practice.id } }
+  private var current: Practice? { store.practice(practice.id) }
   var body: some View {
     NavigationStack {
       List {
         Section {
           Text(hideTitle ? "Line hidden for recall" : practice.title).font(.title2.bold())
+          if practice.isByEar {
+            Text(practice.libraryDetail).font(.caption).foregroundStyle(.secondary)
+          }
           if let ref = practice.reference {
             Button {
               audio.play([store.url(for: ref)])

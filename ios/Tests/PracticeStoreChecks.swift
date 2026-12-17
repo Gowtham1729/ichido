@@ -77,9 +77,62 @@ struct PracticeStoreChecks {
     } catch PracticeStoreError.couldNotSave {}
     precondition(activation.activeID == secondID)
 
+    // Existing snapshots decode without requiring the new mode or clip metadata.
+    let legacyDir = scratch.appendingPathComponent("legacy")
+    let legacyStore = PracticeStore(directory: legacyDir)
+    let oldClip = try legacyStore.make(title: "Practice by ear · 1.0–2.0 s", referenceURL: audio)
+    let oldWritten = try legacyStore.make(title: "Practice by ear · my words", referenceURL: nil)
+    let legacyDB = legacyDir.appendingPathComponent("Library.json")
+    var legacyState = try JSONSerialization.jsonObject(with: Data(contentsOf: legacyDB))
+      as! [String: Any]
+    var legacyRows = legacyState["practices"] as! [[String: Any]]
+    for index in legacyRows.indices {
+      legacyRows[index].removeValue(forKey: "mode")
+      legacyRows[index].removeValue(forKey: "clipOrigin")
+    }
+    legacyState["practices"] = legacyRows
+    try JSONSerialization.data(withJSONObject: legacyState).write(to: legacyDB)
+    let legacy = PracticeStore(directory: legacyDir)
+    precondition(legacy.issue == nil && legacy.activeID == oldWritten)
+    precondition(legacy.practice(oldClip)?.isByEar == true)
+    precondition(legacy.practice(oldWritten)?.isByEar == false)
+
+    // Model a process exit after copying media but before its snapshot write.
+    let generated = directory.appendingPathComponent("IchidoAudio-\(UUID()).m4a")
+    let oldGenerated = directory.appendingPathComponent("\(UUID()).caf")
+    let unknown = directory.appendingPathComponent("unrelated.m4a")
+    let bystander = directory.appendingPathComponent("\(UUID()).png")
+    let generatedDirectory = directory.appendingPathComponent("IchidoAudio-\(UUID()).caf")
+    let generatedLink = directory.appendingPathComponent("IchidoAudio-\(UUID()).caf")
+    for location in [generated, oldGenerated, unknown, bystander] {
+      try fm.copyItem(at: audio, to: location)
+    }
+    try fm.createDirectory(at: generatedDirectory, withIntermediateDirectories: false)
+    try fm.createSymbolicLink(at: generatedLink, withDestinationURL: unknown)
+    let cleaned = PracticeStore(directory: directory)
+    precondition(cleaned.issue == nil && cleaned.activeID == freshSample)
+    precondition(!fm.fileExists(atPath: generated.path) && !fm.fileExists(atPath: oldGenerated.path))
+    precondition([unknown, bystander, generatedDirectory, generatedLink].allSatisfy {
+      fm.fileExists(atPath: $0.path)
+    })
+    for practice in cleaned.practices {
+      let reachable = practice.takes.map(\.file) + (practice.reference.map { [$0] } ?? [])
+      precondition(reachable.allSatisfy { fm.fileExists(atPath: cleaned.url(for: $0).path) })
+    }
+
+    let missingDir = scratch.appendingPathComponent("missing")
+    let original = PracticeStore(directory: missingDir)
+    let lost = original.practice(try original.make(title: "Existing", referenceURL: audio))!
+    let retained = original.url(for: lost.reference!)
+    try fm.removeItem(at: missingDir.appendingPathComponent("Library.json"))
+    let refused = PracticeStore(directory: missingDir)
+    precondition(refused.issue != nil && fm.fileExists(atPath: retained.path))
+    precondition(!fm.fileExists(atPath: missingDir.appendingPathComponent("Library.json").path))
+
     let database = directory.appendingPathComponent("Library.json")
     let corrupt = Data("not JSON".utf8)
     try corrupt.write(to: database)
+    try fm.copyItem(at: audio, to: generated)
     let bad = PracticeStore(directory: directory)
     precondition(bad.issue != nil)
     do {
@@ -87,9 +140,9 @@ struct PracticeStoreChecks {
       preconditionFailure("Overwrote unreadable metadata")
     } catch PracticeStoreError.unavailable {}
     let preserved = try Data(contentsOf: database)
-    precondition(preserved == corrupt)
+    precondition(preserved == corrupt && fm.fileExists(atPath: generated.path))
     print(
-      "PracticeStore: persistence, selection, numbering, deletion retry, activation failure, sample reset and corruption checks passed"
+      "PracticeStore: persistence, selection, numbering, deletion retry, activation failure, sample reset, legacy decoding and safe orphan recovery passed"
     )
   }
 }

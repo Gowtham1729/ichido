@@ -15,7 +15,6 @@ enum ClipSource: Identifiable {
 
 struct ClipPicker: View {
   static let sampleLine = "The review can move to Friday."
-  static let audioOnlyTitlePrefix = "Practice by ear · "
 
   @ObservedObject var audio: PracticeAudio
   @ObservedObject var store: PracticeStore
@@ -278,8 +277,7 @@ struct ClipPicker: View {
           defer { try? FileManager.default.removeItem(at: excerpt) }
           try await PracticeAudio.exportSegment(
             from: sourceURL, start: start, end: end, to: excerpt)
-          let title = Self.audioOnlyTitlePrefix + seconds(start) + "–" + seconds(end)
-          id = try store.make(title: title, referenceURL: excerpt)
+          id = try store.makeClip(from: sourceURL, excerpt: excerpt, start: start, end: end)
         }
         onOpen(id)
         dismiss()

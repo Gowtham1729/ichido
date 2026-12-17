@@ -65,7 +65,7 @@ final class PracticeFlowTests: XCTestCase {
     chooseStart("Try the sample", in: app)
     assertActive(sampleTitle, in: app)
     tab("Library", in: app).tap()
-    XCTAssertEqual(app.buttons.matching(identifier: "preview-" + sampleTitle).count, 1)
+    XCTAssertEqual(savedPracticeRows(sampleTitle, in: app).count, 1)
     deletePractice(saved, in: app)
     XCTAssertTrue(saved.waitForNonExistence(timeout: 5))
 
@@ -134,7 +134,13 @@ final class PracticeFlowTests: XCTestCase {
 
   @MainActor
   private func savedPractice(_ title: String, in app: XCUIApplication) -> XCUIElement {
-    app.buttons["preview-" + title].firstMatch
+    savedPracticeRows(title, in: app).firstMatch
+  }
+
+  @MainActor
+  private func savedPracticeRows(_ title: String, in app: XCUIApplication) -> XCUIElementQuery {
+    app.buttons.matching(NSPredicate(
+      format: "identifier BEGINSWITH %@ AND label BEGINSWITH %@", "preview-", title + ", "))
   }
 
   @MainActor
