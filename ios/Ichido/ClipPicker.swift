@@ -212,8 +212,7 @@ struct ClipPicker: View {
       let url: URL
       switch source {
       case .sample:
-        url = FileManager.default.temporaryDirectory
-          .appendingPathComponent(UUID().uuidString + ".caf")
+        url = try PracticeAudio.stagingFile(extension: "caf")
         sampleDraft = url
         do {
           try await audio.prepareSample(to: url)
@@ -275,8 +274,7 @@ struct ClipPicker: View {
         if isSample {
           id = try store.make(title: Self.sampleLine, referenceURL: sourceURL, sample: true)
         } else {
-          let excerpt = FileManager.default.temporaryDirectory
-            .appendingPathComponent(UUID().uuidString + ".m4a")
+          let excerpt = try PracticeAudio.stagingFile(extension: "m4a")
           defer { try? FileManager.default.removeItem(at: excerpt) }
           try await PracticeAudio.exportSegment(
             from: sourceURL, start: start, end: end, to: excerpt)

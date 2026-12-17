@@ -104,6 +104,30 @@ final class PracticeFlowTests: XCTestCase {
   }
 
   @MainActor
+  func testRecallKeepsWordsHiddenWhileViewingTakeHistory() {
+    let app = XCUIApplication()
+    app.launch()
+    let line = "Recall the meeting notes " + UUID().uuidString.prefix(6).lowercased()
+    write(line, in: app)
+    assertActive(line, in: app)
+    let hide = app.buttons["Hide words"].firstMatch
+    reveal(hide, in: app)
+    hide.tap()
+    XCTAssertFalse(app.staticTexts[line].exists)
+    let history = app.buttons["Take history (0)"].firstMatch
+    reveal(history, in: app)
+    history.tap()
+    XCTAssertTrue(app.staticTexts["Line hidden for recall"].waitForExistence(timeout: 5))
+    XCTAssertFalse(app.staticTexts[line].exists)
+    app.buttons["Done"].tap()
+    XCTAssertFalse(app.staticTexts[line].exists)
+    let show = app.buttons["Show words"].firstMatch
+    reveal(show, in: app)
+    show.tap()
+    assertActive(line, in: app)
+  }
+
+  @MainActor
   private func tab(_ name: String, in app: XCUIApplication) -> XCUIElement {
     app.tabBars.buttons[name].firstMatch
   }

@@ -45,6 +45,7 @@ struct ContentView: View {
     let owner: UUID
     let file: URL
     let partial: Bool
+    let timedOut: Bool
   }
   private var filtered: [Practice] {
     store.practices.reversed().filter {
@@ -70,7 +71,7 @@ struct ContentView: View {
     }
     .onAppear {
       audio.didInterrupt = { finish(partial: true) }
-      audio.didReachLimit = { finish(partial: false) }
+      audio.didReachLimit = { finish(partial: true, timedOut: true) }
     }
     .onChange(of: scenePhase) { _, phase in
       if phase == .background {
@@ -115,7 +116,8 @@ struct ContentView: View {
         if let p = practice(id) {
           HistoryView(
             practice: p, preview: { if case .preview = section { true } else { false } }(),
-            audio: audio, store: store, open: { open(id) })
+            audio: audio, store: store, hideTitle: hideWords && active?.id == id,
+            open: { try selectPractice(id) })
         }
       case .settings: SettingsScreen()
       case .write: writePanel
@@ -148,13 +150,11 @@ struct ContentView: View {
       Button("Delete Practice", role: .destructive) {
         if let id = deleteID {
           audio.stopPlaying()
-          do {
-            try store.deletePractice(id)
-            if let pending = unsaved, pending.owner == id {
-              try? FileManager.default.removeItem(at: pending.file)
-              unsaved = nil
-            }
-          } catch { self.error = error.localizedDescription }
+          do { try store.deletePractice(id) } catch { self.error = error.localizedDescription }
+          if practice(id) == nil, let pending = unsaved, pending.owner == id {
+            try? FileManager.default.removeItem(at: pending.file)
+            unsaved = nil
+          }
         }
         deleteID = nil
       }
@@ -425,35 +425,53 @@ struct ContentView: View {
   }
 
   private var captureScreen: some View {
-    VStack(alignment: .leading, spacing: 20) {
-      Label("RECORDING", systemImage: "mic.fill").font(.headline).foregroundStyle(.red)
-      if let id = recordOwner, let p = practice(id) {
-        Text(p.title).font(.largeTitle.weight(.semibold))
+    ScrollView {
+      VStack(alignment: .leading, spacing: 20) {
+        Label("RECORDING", systemImage: "mic.fill").font(.headline).foregroundStyle(.red)
+          .accessibilityAddTraits(.isHeader)
+        if let id = recordOwner, let p = practice(id) {
+          let title = p.title.hasPrefix(ClipPicker.audioOnlyTitlePrefix)
+            ? "Practice by ear"
+            : (hideWords ? "Say the line from memory" : p.title)
+          Text(title).font(.largeTitle.weight(.semibold))
+        }
+        TimelineView(.periodic(from: started, by: 1)) { ctx in
+          let elapsed = max(0, min(30, Int(ctx.date.timeIntervalSince(started))))
+          Text(String(format: "0:%02d", elapsed))
+            .font(.system(.largeTitle, design: .monospaced))
+            .accessibilityLabel("Recording time")
+            .accessibilityValue(elapsed == 1 ? "1 second" : "\(elapsed) seconds")
+        }
+        Label(audio.microphoneName, systemImage: "mic").font(.subheadline)
+        Text("Stops after 30 seconds.").foregroundStyle(.secondary)
+      }.frame(maxWidth: .infinity, alignment: .leading)
+        .padding(24)
+    }
+    .safeAreaInset(edge: .bottom) {
+      VStack(spacing: 8) {
+        Button {
+          finish(partial: false)
+        } label: {
+          Label("Stop and save Take", systemImage: "stop.fill").frame(maxWidth: .infinity)
+        }.buttonStyle(.borderedProminent).tint(Color(red: 0.02, green: 0.34, blue: 0.67))
+          .foregroundStyle(.white).controlSize(.large)
+        Button("Discard this recording", role: .destructive) { discard() }
+          .frame(maxWidth: .infinity, minHeight: 44)
       }
-      Spacer()
-      TimelineView(.periodic(from: started, by: 1)) { ctx in
-        Text(String(format: "0:%02d", max(0, min(30, Int(ctx.date.timeIntervalSince(started))))))
-          .font(.system(.largeTitle, design: .monospaced)).accessibilityLabel("Recording time")
-      }
-      Label(audio.microphoneName, systemImage: "mic").font(.subheadline)
-      Text("Stops after 30 seconds.").foregroundStyle(.secondary)
-      Button {
-        finish(partial: false)
-      } label: {
-        Label("Stop and save Take", systemImage: "stop.fill").frame(maxWidth: .infinity)
-      }.buttonStyle(.borderedProminent).tint(Color(red: 0.02, green: 0.34, blue: 0.67))
-        .foregroundStyle(.white).controlSize(.large)
-      Button("Discard this recording", role: .destructive) { discard() }.frame(maxWidth: .infinity)
-        .controlSize(.large)
-    }.padding(28)
+      .padding(.horizontal, 24).padding(.vertical, 8)
+      .background(.bar)
+    }
   }
 
   private func sample() {
     if let p = store.practices.first(where: \.sample) { open(p.id) } else { panel = .sample }
   }
   private func open(_ id: UUID) {
+    do { try selectPractice(id) } catch { self.error = error.localizedDescription }
+  }
+  private func selectPractice(_ id: UUID) throws {
+    try store.activate(id)
     audio.stopPlaying()
-    store.activate(id)
     panel = nil
     page = .practice
     note = nil
@@ -471,9 +489,8 @@ struct ContentView: View {
         return
       }
       guard scenePhase != .background, page == .practice, active?.id == id else { return }
-      let temporary = FileManager.default.temporaryDirectory.appendingPathComponent(
-        UUID().uuidString + ".m4a")
       do {
+        let temporary = try PracticeAudio.stagingFile(extension: "m4a")
         try audio.beginRecording(to: temporary)
         recordOwner = id
         started = Date()
@@ -481,7 +498,7 @@ struct ContentView: View {
       } catch { self.error = error.localizedDescription }
     }
   }
-  private func finish(partial: Bool) {
+  private func finish(partial: Bool, timedOut: Bool = false) {
     guard let owner = recordOwner else { return }
     recordOwner = nil
     let temp = audio.finishRecording()
@@ -499,7 +516,7 @@ struct ContentView: View {
         note = "No playable audio was recovered. Your earlier Takes are safe."
         return
       }
-      persist(PendingTake(owner: owner, file: temp, partial: partial))
+      persist(PendingTake(owner: owner, file: temp, partial: partial, timedOut: timedOut))
     } catch {
       note = "No playable audio was recovered. Your earlier Takes are safe."
       try? FileManager.default.removeItem(at: temp)
@@ -510,10 +527,14 @@ struct ContentView: View {
       try store.appendTake(to: pending.owner, file: pending.file, partial: pending.partial)
       try? FileManager.default.removeItem(at: pending.file)
       unsaved = nil
-      note =
-        pending.partial
-        ? "Recording interrupted. A partial Take is in History."
-        : "Take saved. Play it back when you’re ready."
+      if !pending.partial && pending.owner == active?.id { hideWords = false }
+      if pending.timedOut {
+        note = "30-second limit reached. A partial Take is in History."
+      } else if pending.partial {
+        note = "Recording interrupted. A partial Take is in History."
+      } else {
+        note = "Take saved. Play it back when you’re ready."
+      }
     } catch {
       unsaved = pending
       note = nil
@@ -533,7 +554,8 @@ private struct HistoryView: View {
   let preview: Bool
   @ObservedObject var audio: PracticeAudio
   @ObservedObject var store: PracticeStore
-  let open: () -> Void
+  let hideTitle: Bool
+  let open: () throws -> Void
   @Environment(\.dismiss) private var dismiss
   @State private var removal: Take?
   @State private var issue: String?
@@ -542,7 +564,7 @@ private struct HistoryView: View {
     NavigationStack {
       List {
         Section {
-          Text(practice.title).font(.title2.bold())
+          Text(hideTitle ? "Line hidden for recall" : practice.title).font(.title2.bold())
           if let ref = practice.reference {
             Button {
               audio.play([store.url(for: ref)])
@@ -550,7 +572,11 @@ private struct HistoryView: View {
               Label("Play reference", systemImage: "play.circle")
             }
           }
-          if preview { Button("Open in Practice", action: open) }
+          if preview {
+            Button("Open in Practice") {
+              do { try open() } catch { issue = error.localizedDescription }
+            }
+          }
           if audio.isPlaying { Button("Stop playback") { audio.stopPlaying() } }
         }
         let eligible = current?.completeTakes ?? []
@@ -625,7 +651,7 @@ private struct HistoryView: View {
         Text("Your other Takes and the reference won’t change.")
       }
       .alert(
-        "Couldn’t delete Take",
+        "Couldn’t finish that",
         isPresented: Binding(get: { issue != nil }, set: { if !$0 { issue = nil } })
       ) {
         Button("OK") { issue = nil }

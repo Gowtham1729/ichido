@@ -47,7 +47,7 @@ enum PracticeStoreError: LocalizedError {
     case .emptyTitle: "Give this practice a name."
     case .emptyAudio: "This audio file is empty or unavailable."
     case .couldNotSave: "Couldn’t save this change. Try again or check your free storage."
-    case .couldNotDelete: "Couldn’t delete the audio. Try again."
+    case .couldNotDelete: "The audio couldn’t be erased yet. Ichido will retry the next time it opens."
     }
   }
 }
@@ -61,14 +61,18 @@ final class PracticeStore: ObservableObject {
   private struct Snapshot: Codable {
     let practices: [Practice]
     let activeID: UUID?
+    let pendingAudioDeletion: [String]?
   }
 
   private let directory: URL
   private let files = FileManager.default
+  private let unlink: (URL) throws -> Void
+  private var pendingAudioDeletion: [String] = []
   private var canWrite = false
   private var database: URL { directory.appendingPathComponent("Library.json") }
 
-  init(directory override: URL? = nil) {
+  init(directory override: URL? = nil, unlink: ((URL) throws -> Void)? = nil) {
+    self.unlink = unlink ?? { try FileManager.default.removeItem(at: $0) }
     directory =
       override
       ?? URL.applicationSupportDirectory.appendingPathComponent("Ichido", isDirectory: true)
@@ -79,21 +83,28 @@ final class PracticeStore: ObservableObject {
         var settings = URLResourceValues()
         settings.isExcludedFromBackup = true
         try root.setResourceValues(settings)
+        try files.setAttributes(
+          [.protectionKey: FileProtectionType.completeUntilFirstUserAuthentication],
+          ofItemAtPath: directory.path)
       #endif
       if files.fileExists(atPath: database.path) {
         let state = try JSONDecoder().decode(Snapshot.self, from: Data(contentsOf: database))
         practices = state.practices
+        pendingAudioDeletion = state.pendingAudioDeletion ?? []
         activeID = state.activeID.flatMap { id in practices.contains { $0.id == id } ? id : nil }
       }
       canWrite = true
+      do { try finishPendingDeletions() } catch { issue = error.localizedDescription }
     } catch {
       issue = PracticeStoreError.unavailable.localizedDescription
     }
   }
 
-  func activate(_ id: UUID) {
-    guard practices.contains(where: { $0.id == id }), activeID != id else { return }
-    do { try commit(practices, activeID: id) } catch { issue = error.localizedDescription }
+  func activate(_ id: UUID) throws {
+    guard practices.contains(where: { $0.id == id }) else {
+      throw PracticeStoreError.missingPractice
+    }
+    if activeID != id { try commit(practices, activeID: id) }
   }
 
   @discardableResult
@@ -147,8 +158,8 @@ final class PracticeStore: ObservableObject {
       throw PracticeStoreError.missingTake
     }
     let audio = updated[index].takes.remove(at: takeIndex).file
-    try commit(updated, activeID: activeID)
-    try removeAudio([audio])
+    try commit(updated, activeID: activeID, deleting: [audio])
+    try finishPendingDeletions()
   }
 
   func deletePractice(_ id: UUID) throws {
@@ -158,8 +169,9 @@ final class PracticeStore: ObservableObject {
       throw PracticeStoreError.missingPractice
     }
     let removed = updated.remove(at: index)
-    try commit(updated, activeID: activeID == id ? nil : activeID)
-    try removeAudio(removed.takes.map(\.file) + (removed.reference.map { [$0] } ?? []))
+    let audio = removed.takes.map(\.file) + (removed.reference.map { [$0] } ?? [])
+    try commit(updated, activeID: activeID == id ? nil : activeID, deleting: audio)
+    try finishPendingDeletions()
   }
 
   func url(for filename: String) -> URL {
@@ -184,7 +196,13 @@ final class PracticeStore: ObservableObject {
     let ext = source.pathExtension
     let name = UUID().uuidString + (ext.isEmpty ? "" : "." + ext)
     do {
-      try files.copyItem(at: source, to: url(for: name))
+      let destination = url(for: name)
+      try files.copyItem(at: source, to: destination)
+      #if os(iOS)
+        try files.setAttributes(
+          [.protectionKey: FileProtectionType.completeUntilFirstUserAuthentication],
+          ofItemAtPath: destination.path)
+      #endif
       return name
     } catch {
       try? files.removeItem(at: url(for: name))
@@ -192,25 +210,56 @@ final class PracticeStore: ObservableObject {
     }
   }
 
-  private func removeAudio(_ names: [String]) throws {
-    var failure = false
-    for name in names {
-      let audio = url(for: name)
-      guard files.fileExists(atPath: audio.path) else { continue }
-      do { try files.removeItem(at: audio) } catch { failure = true }
+  /// Keep filenames until the protected files are gone. If the app exits or an unlink
+  /// fails, the next launch can finish without restoring the deleted library rows.
+  private func finishPendingDeletions() throws {
+    guard !pendingAudioDeletion.isEmpty else { return }
+    var remaining: [String] = []
+    let referenced = Set(practices.flatMap { practice in
+      practice.takes.map(\.file) + (practice.reference.map { [$0] } ?? [])
+    })
+    for name in pendingAudioDeletion {
+      guard !referenced.contains(name),
+        UUID(uuidString: (name as NSString).deletingPathExtension) != nil
+      else { continue }
+      do {
+        try unlink(url(for: name))
+      } catch {
+        let failure = error as NSError
+        if failure.domain != NSCocoaErrorDomain
+          || ![NSFileNoSuchFileError, NSFileReadNoSuchFileError].contains(failure.code) {
+          remaining.append(name)
+        }
+      }
     }
-    if failure { throw PracticeStoreError.couldNotDelete }
+    if remaining != pendingAudioDeletion {
+      // A failed journal write leaves already removed paths in the old journal.
+      // The next retry sees them as absent and can clear them safely.
+      try? commit(practices, activeID: activeID, replacingDeletionJournal: remaining)
+    }
+    if !remaining.isEmpty { throw PracticeStoreError.couldNotDelete }
   }
 
-  private func commit(_ updated: [Practice], activeID: UUID?) throws {
+  private func commit(
+    _ updated: [Practice], activeID: UUID?, deleting: [String] = [],
+    replacingDeletionJournal: [String]? = nil
+  ) throws {
     try requireWritable()
+    let journal = replacingDeletionJournal ?? (pendingAudioDeletion + deleting)
     do {
-      let data = try JSONEncoder().encode(Snapshot(practices: updated, activeID: activeID))
-      try data.write(to: database, options: .atomic)
+      let data = try JSONEncoder().encode(
+        Snapshot(practices: updated, activeID: activeID, pendingAudioDeletion: journal))
+      #if os(iOS)
+        try data.write(
+          to: database, options: [.atomic, .completeFileProtectionUntilFirstUserAuthentication])
+      #else
+        try data.write(to: database, options: .atomic)
+      #endif
     } catch {
       throw PracticeStoreError.couldNotSave
     }
     practices = updated
     self.activeID = activeID
+    pendingAudioDeletion = journal
   }
 }

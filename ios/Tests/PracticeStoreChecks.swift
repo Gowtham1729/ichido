@@ -26,7 +26,7 @@ struct PracticeStoreChecks {
     precondition(store.practices.isEmpty && store.activeID == nil && store.issue == nil)
     let a = try store.make(title: "A", referenceURL: audio)
     let b = try store.make(title: "B", referenceURL: nil)
-    store.activate(a)
+    try store.activate(a)
     precondition(store.practices.first(where: { $0.id == b }) != nil && store.activeID == a)
     try store.appendTake(to: a, file: audio, partial: false)
     try store.appendTake(to: a, file: audio, partial: true)
@@ -47,6 +47,36 @@ struct PracticeStoreChecks {
     let freshSample = try reopen.make(title: "Sample", referenceURL: audio, sample: true)
     precondition(freshSample != sample)
 
+    // A delete failure (or an app exit after removing metadata) must leave the
+    // filename in a durable retry journal, not orphan the user's recording.
+    let retryDir = scratch.appendingPathComponent("retry")
+    let blocked = PracticeStore(directory: retryDir, unlink: { _ in
+      throw CocoaError(.fileWriteNoPermission)
+    })
+    let doomed = try blocked.make(title: "To delete", referenceURL: audio)
+    try blocked.appendTake(to: doomed, file: audio, partial: false)
+    let saved = blocked.practices[0]
+    let paths = (saved.takes.map(\.file) + [saved.reference!]).map(blocked.url(for:))
+    do {
+      try blocked.deletePractice(doomed)
+      preconditionFailure("Expected erasure failure")
+    } catch PracticeStoreError.couldNotDelete {}
+    precondition(blocked.practices.isEmpty && paths.allSatisfy { fm.fileExists(atPath: $0.path) })
+    let recovered = PracticeStore(directory: retryDir)
+    precondition(recovered.issue == nil && recovered.practices.isEmpty)
+    precondition(paths.allSatisfy { !fm.fileExists(atPath: $0.path) })
+    let activation = PracticeStore(directory: scratch.appendingPathComponent("activation"))
+    let firstID = try activation.make(title: "First", referenceURL: nil)
+    let secondID = try activation.make(title: "Second", referenceURL: nil)
+    let blockedDB = scratch.appendingPathComponent("activation/Library.json")
+    try fm.removeItem(at: blockedDB)
+    try fm.createDirectory(at: blockedDB, withIntermediateDirectories: false)
+    do {
+      try activation.activate(firstID)
+      preconditionFailure("Expected persistence failure")
+    } catch PracticeStoreError.couldNotSave {}
+    precondition(activation.activeID == secondID)
+
     let database = directory.appendingPathComponent("Library.json")
     let corrupt = Data("not JSON".utf8)
     try corrupt.write(to: database)
@@ -59,7 +89,7 @@ struct PracticeStoreChecks {
     let preserved = try Data(contentsOf: database)
     precondition(preserved == corrupt)
     print(
-      "PracticeStore: persistence, selection, numbering, deletion, sample reset and corruption checks passed"
+      "PracticeStore: persistence, selection, numbering, deletion retry, activation failure, sample reset and corruption checks passed"
     )
   }
 }

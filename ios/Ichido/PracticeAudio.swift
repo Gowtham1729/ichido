@@ -35,11 +35,13 @@ final class PracticeAudio: NSObject, ObservableObject, AVAudioPlayerDelegate,
   private var player: AVAudioPlayer?
   private var queue: [URL] = []
   private var recorder: AVAudioRecorder?
+  private var recordingInputs: [String] = []
   private var previewFile: URL?
   private var previewTask: Task<Void, Never>?
 
   override init() {
     super.init()
+    _ = Self.cleanStagingAtLaunch
     let center = NotificationCenter.default
     let session = AVAudioSession.sharedInstance()
     center.addObserver(
@@ -51,6 +53,24 @@ final class PracticeAudio: NSObject, ObservableObject, AVAudioPlayerDelegate,
     center.addObserver(
       self, selector: #selector(mediaReset),
       name: AVAudioSession.mediaServicesWereResetNotification, object: session)
+  }
+
+  private static var stagingDirectory: URL {
+    URL.temporaryDirectory.appending(path: "IchidoAudioStaging", directoryHint: .isDirectory)
+  }
+
+  private static let cleanStagingAtLaunch: Void = {
+    // Unsaved Takes are session-scoped. Never clean unrelated system temp files.
+    let staged = (try? FileManager.default.contentsOfDirectory(
+      at: PracticeAudio.stagingDirectory, includingPropertiesForKeys: nil)) ?? []
+    for file in staged { try? FileManager.default.removeItem(at: file) }
+  }()
+
+  static func stagingFile(extension pathExtension: String) throws -> URL {
+    try FileManager.default.createDirectory(
+      at: stagingDirectory, withIntermediateDirectories: true,
+      attributes: [.protectionKey: FileProtectionType.completeUntilFirstUserAuthentication])
+    return stagingDirectory.appending(path: UUID().uuidString).appendingPathExtension(pathExtension)
   }
 
   func requestMic() async -> Bool {
@@ -78,6 +98,7 @@ final class PracticeAudio: NSObject, ObservableObject, AVAudioPlayerDelegate,
       guard next.record(forDuration: Self.maximumDuration) else {
         throw PracticeAudioError.recordingUnavailable
       }
+      recordingInputs = session.currentRoute.inputs.map(\.uid)
       recorder = next
       recording = true
     } catch {
@@ -91,6 +112,7 @@ final class PracticeAudio: NSObject, ObservableObject, AVAudioPlayerDelegate,
   func finishRecording() -> URL? {
     guard let previous = recorder else { return nil }
     recorder = nil
+    recordingInputs = []
     recording = false
     previous.delegate = nil
     previous.stop()
@@ -216,15 +238,19 @@ final class PracticeAudio: NSObject, ObservableObject, AVAudioPlayerDelegate,
   }
 
   @objc private nonisolated func routeChanged(_ notification: Notification) {
-    // Setting our own play-and-record category also posts a route change.
-    // Physical input changes, not that self-generated event, interrupt a Take.
     guard let code = notification.userInfo?[AVAudioSessionRouteChangeReasonKey] as? UInt,
       let reason = AVAudioSession.RouteChangeReason(rawValue: code),
-      [.oldDeviceUnavailable, .newDeviceAvailable, .noSuitableRouteForCategory].contains(reason)
+      [.oldDeviceUnavailable, .newDeviceAvailable, .noSuitableRouteForCategory,
+       .routeConfigurationChange].contains(reason)
     else { return }
+    let outputRemoved = reason == .oldDeviceUnavailable || reason == .noSuitableRouteForCategory
     Task { @MainActor [weak self] in
-      self?.stopPlaying()
-      self?.signalInterruption()
+      guard let self else { return }
+      // Do not continue through the speaker after headphones are removed.
+      if outputRemoved { self.stopPlaying() }
+      guard self.recording else { return }
+      let currentInputs = AVAudioSession.sharedInstance().currentRoute.inputs.map(\.uid)
+      if currentInputs != self.recordingInputs { self.signalInterruption() }
     }
   }
 
@@ -304,8 +330,10 @@ final class PracticeAudio: NSObject, ObservableObject, AVAudioPlayerDelegate,
     guard !recording else { return }
     stopPlaying()
     issue = nil
-    let destination = FileManager.default.temporaryDirectory.appending(path: UUID().uuidString)
-      .appendingPathExtension("m4a")
+    guard let destination = try? Self.stagingFile(extension: "m4a") else {
+      issue = "Couldn’t prepare this selection for playback."
+      return
+    }
     previewTask = Task { [weak self] in
       var ownsFile = true
       defer { if ownsFile { try? FileManager.default.removeItem(at: destination) } }
