@@ -136,6 +136,19 @@ struct AudioIntegrationChecks {
     player.stopPlaying()
     try check(!player.isPlaying, "preview kept playing after stop")
     print("PASS: selected range preview starts and stops in the iOS audio engine")
+
+    // The real playback engine must finish both complete excerpts, not
+    // silently stop at the end of the first item in the comparison.
+    player.play([firstSelection, secondSelection])
+    try check(player.isPlaying, "two-clip comparison did not start")
+    let start = ContinuousClock.now
+    for _ in 0..<260 where player.isPlaying && player.issue == nil {
+      try await Task.sleep(for: .milliseconds(20))
+    }
+    let elapsed = start.duration(to: .now)
+    try check(!player.isPlaying && player.issue == nil, "two-clip comparison did not finish")
+    try check(elapsed >= .milliseconds(2200), "comparison ended before both clips could play")
+    print("PASS: the iOS comparison engine plays both synthetic excerpts before settling")
   }
 
   static func check(_ assertion: @autoclosure () throws -> Bool, _ message: String) throws {
