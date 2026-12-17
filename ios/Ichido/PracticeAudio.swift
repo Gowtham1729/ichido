@@ -3,298 +3,335 @@ import Combine
 import Foundation
 
 enum PracticeAudioError: LocalizedError {
-    case unsupported, invalidRange, recordingUnavailable, sampleUnavailable
+  case unsupported, invalidRange, recordingUnavailable, sampleUnavailable
 
-    var errorDescription: String? {
-        switch self {
-        case .unsupported: "This file doesn’t contain playable audio. Try another clip."
-        case .invalidRange: "Choose between 0.25 and 30 seconds of audio."
-        case .recordingUnavailable: "Couldn’t start recording. Check your microphone and try again."
-        case .sampleUnavailable: "Couldn’t open the sample. You can still use your own clip."
-        }
+  var errorDescription: String? {
+    switch self {
+    case .unsupported: "This file doesn’t contain playable audio. Try another clip."
+    case .invalidRange: "Choose between 0.25 and 30 seconds of audio."
+    case .recordingUnavailable: "Couldn’t start recording. Check your microphone and try again."
+    case .sampleUnavailable: "Couldn’t open the sample. You can still use your own clip."
     }
+  }
 }
 
 @MainActor
-final class PracticeAudio: NSObject, ObservableObject, AVAudioPlayerDelegate, AVAudioRecorderDelegate {
-    static let maximumDuration: TimeInterval = 30
-    static let minimumDuration: TimeInterval = 0.25
+final class PracticeAudio: NSObject, ObservableObject, AVAudioPlayerDelegate,
+  AVAudioRecorderDelegate
+{
+  static let maximumDuration: TimeInterval = 30
+  static let minimumDuration: TimeInterval = 0.25
 
-    @Published private(set) var isPlaying = false
-    @Published private(set) var recording = false
-    @Published var issue: String?
-    var didInterrupt: (() -> Void)?
-    var didReachLimit: (() -> Void)?
+  @Published private(set) var isPlaying = false
+  @Published private(set) var recording = false
+  @Published var issue: String?
+  var didInterrupt: (() -> Void)?
+  var didReachLimit: (() -> Void)?
 
-    private var player: AVAudioPlayer?
-    private var queue: [URL] = []
-    private var recorder: AVAudioRecorder?
-    private var previewFile: URL?
-    private var previewTask: Task<Void, Never>?
+  var microphoneName: String {
+    AVAudioSession.sharedInstance().currentRoute.inputs.first?.portName ?? "System microphone"
+  }
 
-    override init() {
-        super.init()
-        let center = NotificationCenter.default
-        let session = AVAudioSession.sharedInstance()
-        center.addObserver(self, selector: #selector(interruption), name: AVAudioSession.interruptionNotification, object: session)
-        center.addObserver(self, selector: #selector(routeChanged), name: AVAudioSession.routeChangeNotification, object: session)
-        center.addObserver(self, selector: #selector(mediaReset), name: AVAudioSession.mediaServicesWereResetNotification, object: session)
+  private var player: AVAudioPlayer?
+  private var queue: [URL] = []
+  private var recorder: AVAudioRecorder?
+  private var previewFile: URL?
+  private var previewTask: Task<Void, Never>?
+
+  override init() {
+    super.init()
+    let center = NotificationCenter.default
+    let session = AVAudioSession.sharedInstance()
+    center.addObserver(
+      self, selector: #selector(interruption), name: AVAudioSession.interruptionNotification,
+      object: session)
+    center.addObserver(
+      self, selector: #selector(routeChanged), name: AVAudioSession.routeChangeNotification,
+      object: session)
+    center.addObserver(
+      self, selector: #selector(mediaReset),
+      name: AVAudioSession.mediaServicesWereResetNotification, object: session)
+  }
+
+  func requestMic() async -> Bool {
+    await AVAudioApplication.requestRecordPermission()
+  }
+
+  func beginRecording(to url: URL) throws {
+    guard recorder == nil else { throw PracticeAudioError.recordingUnavailable }
+    stopPlaying()
+    issue = nil
+    let session = AVAudioSession.sharedInstance()
+    do {
+      try session.setCategory(
+        .playAndRecord, mode: .default, options: [.defaultToSpeaker, .allowBluetoothHFP])
+      try session.setActive(true)
+      let next = try AVAudioRecorder(
+        url: url,
+        settings: [
+          AVFormatIDKey: kAudioFormatMPEG4AAC,
+          AVSampleRateKey: 44_100,
+          AVNumberOfChannelsKey: 1,
+          AVEncoderAudioQualityKey: AVAudioQuality.high.rawValue,
+        ])
+      next.delegate = self
+      guard next.record(forDuration: Self.maximumDuration) else {
+        throw PracticeAudioError.recordingUnavailable
+      }
+      recorder = next
+      recording = true
+    } catch {
+      deactivate()
+      try? FileManager.default.removeItem(at: url)
+      throw PracticeAudioError.recordingUnavailable
     }
+  }
 
-    func requestMic() async -> Bool {
-        await AVAudioApplication.requestRecordPermission()
+  @discardableResult
+  func finishRecording() -> URL? {
+    guard let previous = recorder else { return nil }
+    recorder = nil
+    recording = false
+    previous.delegate = nil
+    previous.stop()
+    deactivate()
+    return previous.url
+  }
+
+  private func onRecordingEnded(identity: ObjectIdentifier, successfully: Bool) async {
+    guard let active = recorder, ObjectIdentifier(active) == identity else { return }
+    // An involuntary stop must not become a complete Take even if AVFoundation
+    // could close the file cleanly. Only the configured cap is a normal stop
+    // from the delegate; tapping Stop goes directly through finishRecording().
+    let length = successfully ? try? await Self.duration(active.url) : nil
+    guard let current = recorder, ObjectIdentifier(current) == identity else { return }
+    if let length, length >= Self.maximumDuration - 0.25, let didReachLimit {
+      didReachLimit()
+    } else {
+      signalInterruption()
     }
+  }
 
-    func beginRecording(to url: URL) throws {
-        guard recorder == nil else { throw PracticeAudioError.recordingUnavailable }
-        stopPlaying()
-        issue = nil
-        let session = AVAudioSession.sharedInstance()
-        do {
-            try session.setCategory(.playAndRecord, mode: .default, options: [.defaultToSpeaker, .allowBluetoothHFP])
-            try session.setActive(true)
-            let next = try AVAudioRecorder(url: url, settings: [
-                AVFormatIDKey: kAudioFormatMPEG4AAC,
-                AVSampleRateKey: 44_100,
-                AVNumberOfChannelsKey: 1,
-                AVEncoderAudioQualityKey: AVAudioQuality.high.rawValue
-            ])
-            next.delegate = self
-            guard next.record(forDuration: Self.maximumDuration) else {
-                throw PracticeAudioError.recordingUnavailable
-            }
-            recorder = next
-            recording = true
-        } catch {
-            deactivate()
-            try? FileManager.default.removeItem(at: url)
-            throw PracticeAudioError.recordingUnavailable
-        }
+  private func signalInterruption() {
+    guard recorder != nil else { return }
+    if let didInterrupt {
+      didInterrupt()
+    } else {
+      finishRecording()
     }
+  }
 
-    @discardableResult
-    func finishRecording() -> URL? {
-        guard let previous = recorder else { return nil }
-        recorder = nil
-        recording = false
-        previous.delegate = nil
-        previous.stop()
-        deactivate()
-        return previous.url
+  nonisolated func audioRecorderDidFinishRecording(
+    _ recorder: AVAudioRecorder, successfully flag: Bool
+  ) {
+    let identity = ObjectIdentifier(recorder)
+    Task { @MainActor [weak self] in
+      await self?.onRecordingEnded(identity: identity, successfully: flag)
     }
+  }
 
-    private func onRecordingEnded(identity: ObjectIdentifier, successfully: Bool) async {
-        guard let active = recorder, ObjectIdentifier(active) == identity else { return }
-        // An involuntary stop must not become a complete Take even if AVFoundation
-        // could close the file cleanly. Only the configured cap is a normal stop
-        // from the delegate; tapping Stop goes directly through finishRecording().
-        let length = successfully ? try? await Self.duration(active.url) : nil
-        guard let current = recorder, ObjectIdentifier(current) == identity else { return }
-        if let length, length >= Self.maximumDuration - 0.25, let didReachLimit {
-            didReachLimit()
-        } else {
-            signalInterruption()
-        }
+  nonisolated func audioRecorderEncodeErrorDidOccur(
+    _ recorder: AVAudioRecorder, error: (any Error)?
+  ) {
+    let identity = ObjectIdentifier(recorder)
+    Task { @MainActor [weak self] in
+      guard let self, let active = self.recorder, ObjectIdentifier(active) == identity else {
+        return
+      }
+      self.signalInterruption()
     }
+  }
 
-    private func signalInterruption() {
-        guard recorder != nil else { return }
-        if let didInterrupt {
-            didInterrupt()
-        } else {
-            finishRecording()
-        }
+  func play(_ urls: [URL]) {
+    guard !recording, !urls.isEmpty else { return }
+    stopPlaying()
+    issue = nil
+    queue = urls
+    startNextPlayback()
+  }
+
+  func stopPlaying() {
+    previewTask?.cancel()
+    previewTask = nil
+    let wasPlaying = player != nil
+    player?.stop()
+    player = nil
+    queue.removeAll()
+    isPlaying = false
+    if let previewFile {
+      try? FileManager.default.removeItem(at: previewFile)
+      self.previewFile = nil
     }
+    if wasPlaying { deactivate() }
+  }
 
-    nonisolated func audioRecorderDidFinishRecording(_ recorder: AVAudioRecorder, successfully flag: Bool) {
-        let identity = ObjectIdentifier(recorder)
-        Task { @MainActor [weak self] in
-            await self?.onRecordingEnded(identity: identity, successfully: flag)
-        }
+  private func startNextPlayback() {
+    guard !queue.isEmpty else {
+      stopPlaying()
+      deactivate()
+      return
     }
-
-    nonisolated func audioRecorderEncodeErrorDidOccur(_ recorder: AVAudioRecorder, error: (any Error)?) {
-        let identity = ObjectIdentifier(recorder)
-        Task { @MainActor [weak self] in
-            guard let self, let active = self.recorder, ObjectIdentifier(active) == identity else { return }
-            self.signalInterruption()
-        }
+    do {
+      let session = AVAudioSession.sharedInstance()
+      try session.setCategory(.playback, mode: .spokenAudio)
+      try session.setActive(true)
+      let next = try AVAudioPlayer(contentsOf: queue.removeFirst())
+      next.delegate = self
+      guard next.play() else { throw PracticeAudioError.unsupported }
+      player = next
+      isPlaying = true
+    } catch {
+      stopPlaying()
+      deactivate()
+      issue = "Couldn’t play this audio. Try again."
     }
+  }
 
-    func play(_ urls: [URL]) {
-        guard !recording, !urls.isEmpty else { return }
-        stopPlaying()
-        issue = nil
-        queue = urls
-        startNextPlayback()
+  nonisolated func audioPlayerDidFinishPlaying(_ player: AVAudioPlayer, successfully flag: Bool) {
+    let identity = ObjectIdentifier(player)
+    Task { @MainActor [weak self] in
+      guard let self, let active = self.player, ObjectIdentifier(active) == identity else { return }
+      if flag {
+        self.startNextPlayback()
+      } else {
+        self.stopPlaying()
+        self.issue = "Playback stopped. Try again."
+      }
     }
+  }
 
-    func stopPlaying() {
-        previewTask?.cancel()
-        previewTask = nil
-        let wasPlaying = player != nil
-        player?.stop()
-        player = nil
-        queue.removeAll()
-        isPlaying = false
-        if let previewFile {
-            try? FileManager.default.removeItem(at: previewFile)
-            self.previewFile = nil
-        }
-        if wasPlaying { deactivate() }
+  nonisolated func audioPlayerDecodeErrorDidOccur(_ player: AVAudioPlayer, error: (any Error)?) {
+    audioPlayerDidFinishPlaying(player, successfully: false)
+  }
+
+  @objc private nonisolated func interruption(_ notification: Notification) {
+    guard
+      notification.userInfo?[AVAudioSessionInterruptionTypeKey] as? UInt
+        == AVAudioSession.InterruptionType.began.rawValue
+    else { return }
+    Task { @MainActor [weak self] in
+      self?.stopPlaying()
+      self?.signalInterruption()
     }
+  }
 
-    private func startNextPlayback() {
-        guard !queue.isEmpty else {
-            stopPlaying()
-            deactivate()
-            return
-        }
-        do {
-            let session = AVAudioSession.sharedInstance()
-            try session.setCategory(.playback, mode: .spokenAudio)
-            try session.setActive(true)
-            let next = try AVAudioPlayer(contentsOf: queue.removeFirst())
-            next.delegate = self
-            guard next.play() else { throw PracticeAudioError.unsupported }
-            player = next
-            isPlaying = true
-        } catch {
-            stopPlaying()
-            deactivate()
-            issue = "Couldn’t play this audio. Try again."
-        }
+  @objc private nonisolated func routeChanged(_ notification: Notification) {
+    // Setting our own play-and-record category also posts a route change.
+    // Physical input changes, not that self-generated event, interrupt a Take.
+    guard let code = notification.userInfo?[AVAudioSessionRouteChangeReasonKey] as? UInt,
+      let reason = AVAudioSession.RouteChangeReason(rawValue: code),
+      [.oldDeviceUnavailable, .newDeviceAvailable, .noSuitableRouteForCategory].contains(reason)
+    else { return }
+    Task { @MainActor [weak self] in
+      self?.stopPlaying()
+      self?.signalInterruption()
     }
+  }
 
-    nonisolated func audioPlayerDidFinishPlaying(_ player: AVAudioPlayer, successfully flag: Bool) {
-        let identity = ObjectIdentifier(player)
-        Task { @MainActor [weak self] in
-            guard let self, let active = self.player, ObjectIdentifier(active) == identity else { return }
-            if flag {
-                self.startNextPlayback()
-            } else {
-                self.stopPlaying()
-                self.issue = "Playback stopped. Try again."
-            }
-        }
+  @objc private nonisolated func mediaReset(_ notification: Notification) {
+    Task { @MainActor [weak self] in
+      self?.stopPlaying()
+      self?.signalInterruption()
     }
+  }
 
-    nonisolated func audioPlayerDecodeErrorDidOccur(_ player: AVAudioPlayer, error: (any Error)?) {
-        audioPlayerDidFinishPlaying(player, successfully: false)
+  private func deactivate() {
+    try? AVAudioSession.sharedInstance().setActive(false, options: .notifyOthersOnDeactivation)
+  }
+
+  static func duration(_ url: URL) async throws -> Double {
+    let scoped = url.startAccessingSecurityScopedResource()
+    defer { if scoped { url.stopAccessingSecurityScopedResource() } }
+    guard url.isFileURL else { throw PracticeAudioError.unsupported }
+    let asset = AVURLAsset(url: url, options: [AVURLAssetPreferPreciseDurationAndTimingKey: true])
+    let tracks = try await asset.loadTracks(withMediaType: .audio)
+    let duration = try await asset.load(.duration).seconds
+    guard !tracks.isEmpty, duration.isFinite, duration > 0 else {
+      throw PracticeAudioError.unsupported
     }
+    return duration
+  }
 
-    @objc private nonisolated func interruption(_ notification: Notification) {
-        guard notification.userInfo?[AVAudioSessionInterruptionTypeKey] as? UInt == AVAudioSession.InterruptionType.began.rawValue else { return }
-        Task { @MainActor [weak self] in
-            self?.stopPlaying()
-            self?.signalInterruption()
-        }
+  static func exportSegment(from url: URL, start: Double, end: Double, to destination: URL)
+    async throws
+  {
+    guard url.isFileURL, destination.isFileURL,
+      url.standardizedFileURL != destination.standardizedFileURL
+    else {
+      throw PracticeAudioError.unsupported
     }
-
-    @objc private nonisolated func routeChanged(_ notification: Notification) {
-        guard notification.userInfo?[AVAudioSessionRouteChangeReasonKey] as? UInt == AVAudioSession.RouteChangeReason.oldDeviceUnavailable.rawValue else { return }
-        Task { @MainActor [weak self] in
-            self?.stopPlaying()
-            self?.signalInterruption()
-        }
+    let scoped = url.startAccessingSecurityScopedResource()
+    defer { if scoped { url.stopAccessingSecurityScopedResource() } }
+    let asset = AVURLAsset(url: url, options: [AVURLAssetPreferPreciseDurationAndTimingKey: true])
+    let tracks = try await asset.loadTracks(withMediaType: .audio)
+    let duration = try await asset.load(.duration).seconds
+    guard !tracks.isEmpty, duration.isFinite, duration > 0 else {
+      throw PracticeAudioError.unsupported
     }
-
-    @objc private nonisolated func mediaReset(_ notification: Notification) {
-        Task { @MainActor [weak self] in
-            self?.stopPlaying()
-            self?.signalInterruption()
-        }
+    let clippedEnd = min(end, duration)
+    let length = clippedEnd - start
+    guard start.isFinite, end.isFinite, start >= 0, end <= duration + 0.001,
+      length >= minimumDuration - 0.0001, length <= maximumDuration + 0.0001
+    else {
+      throw PracticeAudioError.invalidRange
     }
-
-    private func deactivate() {
-        try? AVAudioSession.sharedInstance().setActive(false, options: .notifyOthersOnDeactivation)
+    guard let exporter = AVAssetExportSession(asset: asset, presetName: AVAssetExportPresetAppleM4A)
+    else {
+      throw PracticeAudioError.unsupported
     }
-
-    static func duration(_ url: URL) async throws -> Double {
-        let scoped = url.startAccessingSecurityScopedResource()
-        defer { if scoped { url.stopAccessingSecurityScopedResource() } }
-        guard url.isFileURL else { throw PracticeAudioError.unsupported }
-        let asset = AVURLAsset(url: url, options: [AVURLAssetPreferPreciseDurationAndTimingKey: true])
-        let tracks = try await asset.loadTracks(withMediaType: .audio)
-        let duration = try await asset.load(.duration).seconds
-        guard !tracks.isEmpty, duration.isFinite, duration > 0 else {
-            throw PracticeAudioError.unsupported
-        }
-        return duration
+    exporter.timeRange = CMTimeRange(
+      start: CMTime(seconds: start, preferredTimescale: 44_100),
+      duration: CMTime(seconds: length, preferredTimescale: 44_100)
+    )
+    let scratch = destination.deletingLastPathComponent().appending(path: UUID().uuidString)
+      .appendingPathExtension("m4a")
+    defer { try? FileManager.default.removeItem(at: scratch) }
+    if #available(iOS 18, *) {
+      try await exporter.export(to: scratch, as: .m4a)
+    } else {
+      exporter.outputURL = scratch
+      exporter.outputFileType = .m4a
+      await exporter.export()
+      guard exporter.status == .completed else {
+        throw exporter.error ?? PracticeAudioError.unsupported
+      }
     }
+    try Task.checkCancellation()
+    try FileManager.default.moveItem(at: scratch, to: destination)
+  }
 
-    static func exportSegment(from url: URL, start: Double, end: Double, to destination: URL) async throws {
-        guard url.isFileURL, destination.isFileURL, url.standardizedFileURL != destination.standardizedFileURL else {
-            throw PracticeAudioError.unsupported
-        }
-        let scoped = url.startAccessingSecurityScopedResource()
-        defer { if scoped { url.stopAccessingSecurityScopedResource() } }
-        let asset = AVURLAsset(url: url, options: [AVURLAssetPreferPreciseDurationAndTimingKey: true])
-        let tracks = try await asset.loadTracks(withMediaType: .audio)
-        let duration = try await asset.load(.duration).seconds
-        guard !tracks.isEmpty, duration.isFinite, duration > 0 else {
-            throw PracticeAudioError.unsupported
-        }
-        let clippedEnd = min(end, duration)
-        let length = clippedEnd - start
-        guard start.isFinite, end.isFinite, start >= 0, end <= duration + 0.001,
-              length >= minimumDuration - 0.0001, length <= maximumDuration + 0.0001 else {
-            throw PracticeAudioError.invalidRange
-        }
-        guard let exporter = AVAssetExportSession(asset: asset, presetName: AVAssetExportPresetAppleM4A) else {
-            throw PracticeAudioError.unsupported
-        }
-        exporter.timeRange = CMTimeRange(
-            start: CMTime(seconds: start, preferredTimescale: 44_100),
-            duration: CMTime(seconds: length, preferredTimescale: 44_100)
-        )
-        let scratch = destination.deletingLastPathComponent().appending(path: UUID().uuidString).appendingPathExtension("m4a")
-        defer { try? FileManager.default.removeItem(at: scratch) }
-        if #available(iOS 18, *) {
-            try await exporter.export(to: scratch, as: .m4a)
-        } else {
-            exporter.outputURL = scratch
-            exporter.outputFileType = .m4a
-            await exporter.export()
-            guard exporter.status == .completed else {
-                throw exporter.error ?? PracticeAudioError.unsupported
-            }
-        }
+  func preview(_ url: URL, start: Double, end: Double) {
+    guard !recording else { return }
+    stopPlaying()
+    issue = nil
+    let destination = FileManager.default.temporaryDirectory.appending(path: UUID().uuidString)
+      .appendingPathExtension("m4a")
+    previewTask = Task { [weak self] in
+      var ownsFile = true
+      defer { if ownsFile { try? FileManager.default.removeItem(at: destination) } }
+      do {
+        try await Self.exportSegment(from: url, start: start, end: end, to: destination)
         try Task.checkCancellation()
-        try FileManager.default.moveItem(at: scratch, to: destination)
+        guard let self else { return }
+        self.previewTask = nil
+        self.previewFile = destination
+        ownsFile = false
+        self.queue = [destination]
+        self.startNextPlayback()
+      } catch {
+        guard !Task.isCancelled, let self else { return }
+        self.previewTask = nil
+        self.issue = "Couldn’t preview this selection. Adjust the range or try another clip."
+      }
     }
+  }
 
-    func preview(_ url: URL, start: Double, end: Double) {
-        guard !recording else { return }
-        stopPlaying()
-        issue = nil
-        let destination = FileManager.default.temporaryDirectory.appending(path: UUID().uuidString).appendingPathExtension("m4a")
-        previewTask = Task { [weak self] in
-            var ownsFile = true
-            defer { if ownsFile { try? FileManager.default.removeItem(at: destination) } }
-            do {
-                try await Self.exportSegment(from: url, start: start, end: end, to: destination)
-                try Task.checkCancellation()
-                guard let self else { return }
-                self.previewTask = nil
-                self.previewFile = destination
-                ownsFile = false
-                self.queue = [destination]
-                self.startNextPlayback()
-            } catch {
-                guard !Task.isCancelled, let self else { return }
-                self.previewTask = nil
-                self.issue = "Couldn’t preview this selection. Adjust the range or try another clip."
-            }
-        }
+  func prepareSample(to url: URL) async throws {
+    try Task.checkCancellation()
+    if FileManager.default.fileExists(atPath: url.path) { return }
+    guard let source = Bundle.main.url(forResource: "Sample-Friday", withExtension: "caf") else {
+      throw PracticeAudioError.sampleUnavailable
     }
-
-    func prepareSample(to url: URL) async throws {
-        try Task.checkCancellation()
-        if FileManager.default.fileExists(atPath: url.path) { return }
-        guard let source = Bundle.main.url(forResource: "Sample-Friday", withExtension: "caf") else {
-            throw PracticeAudioError.sampleUnavailable
-        }
-        try FileManager.default.copyItem(at: source, to: url)
-    }
+    try FileManager.default.copyItem(at: source, to: url)
+  }
 }
