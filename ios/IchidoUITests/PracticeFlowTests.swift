@@ -20,6 +20,8 @@ final class PracticeFlowTests: XCTestCase {
     savedPractice(first, in: app).tap()
     XCTAssertTrue(app.buttons["Open in Practice"].waitForExistence(timeout: 5))
     XCTAssertTrue(app.staticTexts[first].exists)
+    XCTAssertFalse(app.sheets.firstMatch.exists)
+    XCTAssertTrue(tab("Practice", in: app).isHittable)
     attach("Library preview without switching", app: app)
     app.navigationBars.buttons.element(boundBy: 0).tap()
 
@@ -131,6 +133,8 @@ final class PracticeFlowTests: XCTestCase {
     reveal(history, in: app)
     history.tap()
     XCTAssertTrue(app.staticTexts["Line hidden for recall"].waitForExistence(timeout: 5))
+    XCTAssertFalse(app.sheets.firstMatch.exists)
+    XCTAssertTrue(tab("Library", in: app).isHittable)
     XCTAssertFalse(app.staticTexts[line].exists)
     app.navigationBars.buttons.element(boundBy: 0).tap()
     XCTAssertFalse(app.staticTexts[line].exists)

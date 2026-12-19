@@ -1,7 +1,7 @@
 import AVFoundation
 import Combine
-import UIKit
 import Foundation
+import UIKit
 
 enum PracticeAudioError: LocalizedError {
   case unsupported, invalidRange, recordingUnavailable, sampleUnavailable
@@ -28,6 +28,10 @@ final class PracticeAudio: NSObject, ObservableObject, AVAudioPlayerDelegate,
   private(set) var playlist: [URL] = []
   private(set) var index = 0
   private var names: [String] = []
+  var currentClipName: String? {
+    guard phase == .playing || phase == .paused, names.indices.contains(index) else { return nil }
+    return names[index]
+  }
   var isPlaying: Bool { phase == .playing }
   var position: Double { player?.currentTime ?? 0 }
   var length: Double { player?.duration ?? 0 }
@@ -243,9 +247,7 @@ final class PracticeAudio: NSObject, ObservableObject, AVAudioPlayerDelegate,
       player = next
       index = max(0, playlist.count - queue.count - 1)
       phase = .playing
-      if names.indices.contains(index) {
-        announce("Playing " + names[index])
-      }
+      if let currentClipName { announce("Playing " + currentClipName) }
     } catch {
       stopPlaying()
       deactivate()
@@ -370,7 +372,7 @@ final class PracticeAudio: NSObject, ObservableObject, AVAudioPlayerDelegate,
     try FileManager.default.moveItem(at: scratch, to: destination)
   }
 
-  func preview(_ url: URL, start: Double, end: Double) {
+  func preview(_ url: URL, start: Double, end: Double, name: String = "selection") {
     guard !recording else { return }
     stopPlaying()
     issue = nil
@@ -378,6 +380,7 @@ final class PracticeAudio: NSObject, ObservableObject, AVAudioPlayerDelegate,
       issue = "Couldn’t prepare this selection for playback."
       return
     }
+    names = [name]
     phase = .loading
     previewTask = Task { [weak self] in
       var ownsFile = true

@@ -133,6 +133,7 @@ struct AudioIntegrationChecks {
       try await Task.sleep(for: .milliseconds(25))
     }
     try check(player.isPlaying, "preview failed to start: \(player.issue ?? "no error reported")")
+    try check(player.currentClipName == "selection", "preview lost its name during export")
     try await Task.sleep(for: .milliseconds(260))
     player.toggle()
     let paused = player.position
@@ -160,6 +161,12 @@ struct AudioIntegrationChecks {
     try await Task.sleep(for: .milliseconds(80))
     try check(player.phase == .idle && player.playlist.isEmpty, "interruption left comparison active")
     try check(!player.isPlaying, "preview kept playing after stop")
+    // A pending sample export must not replace a more recent Play request.
+    player.preview(source, start: 0, end: 1, name: "sample")
+    player.play([firstSelection], names: ["reference"])
+    try await Task.sleep(for: .milliseconds(250))
+    try check(player.isPlaying && player.currentClipName == "reference" && player.playlist == [firstSelection],
+              "pending preview replaced the active reference")
     player.play([invalid])
     try check(player.issue != nil && player.phase == .idle && player.playlist.isEmpty,
               "missing file did not reset playback")
@@ -167,7 +174,8 @@ struct AudioIntegrationChecks {
 
     // The real playback engine must finish both complete excerpts, not
     // silently stop at the end of the first item in the comparison.
-    player.play([firstSelection, secondSelection])
+    player.play([firstSelection, secondSelection], names: ["reference", "Take 2"])
+    try check(player.currentClipName == "reference", "comparison did not begin with the reference")
     try check(player.isPlaying, "two-clip comparison did not start")
     let start = ContinuousClock.now
     var sawSecond = false
@@ -175,6 +183,7 @@ struct AudioIntegrationChecks {
       if !sawSecond && player.index == 1 && player.position > 0.1 {
         sawSecond = true
         player.toggle()
+        try check(player.currentClipName == "Take 2", "wrong clip announced during comparison")
         let secondPosition = player.position
         try await Task.sleep(for: .milliseconds(120))
         try check(player.phase == .paused && player.index == 1 && abs(player.position - secondPosition) < 0.03,
@@ -185,7 +194,7 @@ struct AudioIntegrationChecks {
       }
       try await Task.sleep(for: .milliseconds(20))
     }
-    try check(sawSecond && player.index == 0 && player.playlist.isEmpty, "queue position did not advance and reset")
+    try check(sawSecond && player.currentClipName == nil && player.index == 0 && player.playlist.isEmpty, "queue position did not advance and reset")
     let elapsed = start.duration(to: .now)
     try check(!player.isPlaying && player.issue == nil, "two-clip comparison did not finish")
     try check(elapsed >= .milliseconds(2200), "comparison ended before both clips could play")

@@ -186,14 +186,15 @@ struct ClipPicker: View {
   }
 
   private var previewSection: some View {
-    Section {
-      PlaybackRow(audio: audio, names: [isSample ? "sample" : "selection"],
+    let name = isSample ? "sample" : "selection"
+    return Section {
+      PlaybackRow(audio: audio, names: [name],
         urls: savedSample?.reference.map { [store.url(for: $0)] } ?? [],
         prepare: {
           if let reference = savedSample?.reference {
-            audio.play([store.url(for: reference)], names: ["sample"])
+            audio.play([store.url(for: reference)], names: [name])
           } else if let sourceURL {
-            audio.preview(sourceURL, start: start, end: end)
+            audio.preview(sourceURL, start: start, end: end, name: name)
           }
         })
       .disabled(saving || (savedSample == nil && rangeProblem != nil))
