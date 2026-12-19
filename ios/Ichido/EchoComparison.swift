@@ -1,7 +1,6 @@
 import SwiftUI
 
-/// Keep the light behind the line and the transport, including the space
-/// reserved for the pinned action above the system tab bar.
+/// Concentrate the blue behind the sentence and fade to a quiet base for playback.
 private struct StudioBackground: View {
   @Environment(\.colorScheme) private var scheme
   @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
@@ -14,19 +13,19 @@ private struct StudioBackground: View {
         : Color(red: 0.956, green: 0.973, blue: 0.997)
       if !reduceTransparency {
         GeometryReader { area in
-          let radius = min(area.size.height * 0.74, area.size.width * 1.4)
+          let radius = min(area.size.height * 0.55, area.size.width * 1.07, 432)
           RadialGradient(
             colors: [
               dark
                 ? Color(red: 0.10, green: 0.22, blue: 0.49)
-                : Color(red: 0.65, green: 0.78, blue: 1.0), .clear,
+                : Color(red: 0.72, green: 0.83, blue: 1.0), .clear,
             ],
             center: UnitPoint(x: 0.92, y: 0.03), startRadius: 0, endRadius: radius)
           RadialGradient(
             colors: [
               dark
                 ? Color(red: 0.025, green: 0.23, blue: 0.31)
-                : Color(red: 0.72, green: 0.98, blue: 1.0), .clear,
+                : Color(red: 0.78, green: 0.95, blue: 0.99), .clear,
             ],
             center: UnitPoint(x: 0.02, y: 0.04), startRadius: 0, endRadius: radius * 0.8)
         }
@@ -72,6 +71,7 @@ extension View {
 /// The shorter action is visible only when the full wording will not fit.
 /// Keep the full spoken action at every type size.
 struct StudioAction: View {
+  @Environment(\.dynamicTypeSize) private var textSize
   let title: String
   let shortTitle: String
   let symbol: String
@@ -97,6 +97,7 @@ struct StudioAction: View {
     .buttonStyle(.plain)
     .accessibilityLabel(title)
     .padding(.horizontal, 12)
+    .padding(.bottom, textSize.isAccessibilitySize ? 8 : 16)
   }
 }
 
@@ -109,7 +110,7 @@ struct PlaybackRow: View {
   enum Presentation {
     case row
     case comparison
-    case shortcut(label: String, symbol: String)
+    case shortcut(symbol: String)
   }
   var presentation: Presentation = .row
   var detail: String? = nil
@@ -126,22 +127,25 @@ struct PlaybackRow: View {
     case .paused: "Resume"
     }
   }
-  private var title: String { action + " " + names.joined(separator: ", then ") }
+  private var sequence: String { names.joined(separator: ", then ") }
+  private var title: String { action + " " + sequence }
   // Voice Control accepts the visible wording as well as the complete spoken sequence.
   private var inputLabels: [Text] {
     switch presentation {
     case .comparison: [Text(action + " comparison"), Text(title)]
-    case .shortcut(let name, _): [Text(name), Text(title)]
-    case .row: [Text(title), Text(displayTitle)]
+    case .shortcut: [Text(displayName), Text(title)]
+    case .row: [Text(title), Text(displayName)]
     }
   }
+  // A Take number should follow its noun even when the control wraps.
+  private var printedSequence: String {
+    sequence.replacingOccurrences(of: "Take ", with: "Take\u{00A0}")
+  }
   private var displayTitle: String {
-    if active || prominent { return action + " " + names.joined(separator: " → ") }
-    return displayName
+    active || prominent ? action + " " + printedSequence : displayName
   }
   private var displayName: String {
-    let text = names.joined(separator: " → ")
-    return text.prefix(1).uppercased() + text.dropFirst()
+    printedSequence.prefix(1).uppercased() + printedSequence.dropFirst()
   }
   private var transportSymbol: String {
     phase == .playing ? "pause.fill" : phase == .loading ? "xmark" : "play.fill"
@@ -154,13 +158,12 @@ struct PlaybackRow: View {
     Image(systemName: transportSymbol)
       .font(prominent || active ? .title2.weight(.semibold) : .body.weight(.semibold))
       .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
-      .foregroundStyle(emphasized ? Color(uiColor: .systemBackground) : .accentColor)
+      .foregroundStyle(Color.accentColor)
       .frame(width: 56, height: prominent || active ? 56 : 44)
       .background {
-        if emphasized {
-          Circle().fill(Color.accentColor.gradient)
-        } else if prominent {
-          Circle().fill(Color.accentColor.opacity(0.12))
+        if prominent || active {
+          Circle().fill(Color.accentColor.opacity(emphasized ? 0.14 : 0.07))
+            .frame(width: 48, height: 48)
         }
       }
       .accessibilityHidden(true)
@@ -190,7 +193,7 @@ struct PlaybackRow: View {
         .multilineTextAlignment(.leading)
         .frame(maxWidth: .infinity, minHeight: 80, alignment: .leading)
         .contentShape(Rectangle())
-      case .shortcut(let name, let symbol):
+      case .shortcut(let symbol):
         VStack(spacing: 6) {
           Image(systemName: active ? transportSymbol : symbol)
             .font(.title3.weight(.medium))
@@ -198,19 +201,23 @@ struct PlaybackRow: View {
             .foregroundStyle(active ? Color(uiColor: .systemBackground) : Color.accentColor)
             .background(active ? Color.accentColor : .clear, in: Circle())
             .accessibilityHidden(true)
-          Text(name).font(.footnote.weight(.semibold)).multilineTextAlignment(.center)
+          Text(displayName).font(.footnote.weight(.semibold)).multilineTextAlignment(.center)
+            .playerLeading(spacing: 1)
             .fixedSize(horizontal: false, vertical: true)
         }
-        .frame(maxWidth: .infinity, minHeight: 80)
+        .padding(.top, 3)
+        .frame(maxWidth: .infinity, minHeight: 80, alignment: .top)
         .contentShape(Rectangle())
       case .row:
         let largeText = textSize.isAccessibilitySize
         let showProgress = active && phase != .loading
+        // Give the full sequence the width of the row at accessibility sizes.
+        let separateOrder = largeText && names.count > 1 && (active || prominent)
         VStack(alignment: .leading, spacing: 6) {
           HStack(spacing: 14) {
             transportIcon
             VStack(alignment: .leading, spacing: 6) {
-              Text(displayTitle)
+              Text(separateOrder ? action : displayTitle)
                 .font(emphasized ? .headline : .body.weight(.medium))
                 .foregroundStyle(.primary)
               if showProgress {
@@ -220,6 +227,10 @@ struct PlaybackRow: View {
                   .foregroundStyle(active ? Color.accentColor : Color.primary.opacity(0.7))
               }
             }.fixedSize(horizontal: false, vertical: true)
+          }
+          if separateOrder {
+            Text(displayName).font(.subheadline.weight(.medium))
+              .fixedSize(horizontal: false, vertical: true)
           }
           if largeText && showProgress { PlaybackProgress(audio: audio) }
         }
@@ -314,16 +325,15 @@ struct PracticeTransport: View {
       HStack(alignment: .top, spacing: 4) {
         PlaybackRow(
           audio: audio, names: ["reference"], urls: [reference],
-          presentation: .shortcut(label: "Reference", symbol: "waveform"))
+          presentation: .shortcut(symbol: "waveform"))
         PlaybackRow(
           audio: audio, names: [take], urls: [latest.url],
-          presentation: .shortcut(label: take, symbol: "person.wave.2"))
+          presentation: .shortcut(symbol: "person.wave.2"))
         if let previous {
           PlaybackRow(
             audio: audio, names: ["Take \(previous.number)", take],
             urls: [previous.url, latest.url],
-            presentation: .shortcut(
-              label: "Take \(previous.number) → \(latest.number)", symbol: "play.square.stack"))
+            presentation: .shortcut(symbol: "play.square.stack"))
         }
       }
       .padding(6)
