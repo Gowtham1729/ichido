@@ -138,10 +138,50 @@ final class PracticeFlowTests: XCTestCase {
     XCTAssertFalse(app.staticTexts[line].exists)
     app.navigationBars.buttons.element(boundBy: 0).tap()
     XCTAssertFalse(app.staticTexts[line].exists)
+    // Library must not disclose the hidden line in its visible or spoken labels.
+    tab("Library", in: app).tap()
+    let resume = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "Resume Practice"))
+      .firstMatch
+    XCTAssertTrue(resume.waitForExistence(timeout: 5))
+    XCTAssertFalse(resume.label.contains(line))
+    XCTAssertFalse(savedPractice(line, in: app).exists)
+    let hiddenRow = savedPractice("Line hidden for recall", in: app)
+    XCTAssertTrue(hiddenRow.waitForExistence(timeout: 5))
+    attach("Recall in Library", app: app)
+    resume.tap()
+    XCTAssertTrue(app.buttons["Show words"].waitForExistence(timeout: 5))
+    XCTAssertFalse(app.staticTexts[line].exists)
+
+    tab("Library", in: app).tap()
+    hiddenRow.tap()
+    XCTAssertTrue(app.staticTexts["Line hidden for recall"].waitForExistence(timeout: 5))
+    app.buttons["Open in Practice"].tap()
     let show = app.buttons["Show words"].firstMatch
     reveal(show, in: app)
     show.tap()
     assertActive(line, in: app)
+  }
+
+  @MainActor
+  func testOverLimitDraftCanBeShortenedWithoutRetyping() {
+    let app = XCUIApplication()
+    app.launch()
+    chooseStart("Write a line instead", in: app)
+    let field = app.descendants(matching: .any).matching(
+      NSPredicate(format: "placeholderValue == %@", "A line you want to say")
+    ).firstMatch
+    XCTAssertTrue(field.waitForExistence(timeout: 5))
+    field.tap()
+    let valid = Array(repeating: "go", count: 30).joined(separator: " ")
+    field.typeText(valid + " x")
+    let save = app.buttons["Use line"].firstMatch
+    XCTAssertFalse(save.isEnabled)
+    XCTAssertTrue(app.staticTexts["wordLimitWarning"].waitForExistence(timeout: 3))
+    app.typeText(XCUIKeyboardKey.delete.rawValue)
+    XCTAssertTrue(save.isEnabled)
+    XCTAssertFalse(app.staticTexts["wordLimitWarning"].exists)
+    save.tap()
+    assertActive(valid, in: app)
   }
 
   @MainActor

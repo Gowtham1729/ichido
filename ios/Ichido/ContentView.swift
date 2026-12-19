@@ -38,9 +38,15 @@ struct ContentView: View {
   @State private var error: String?
   @State private var draft = ""
   @State private var query = ""
-  @State private var hideWords = false
+  @State private var hiddenLineID: UUID?
   @State private var deleteID: UUID?
   @State private var unsaved: PendingTake?
+
+  private var hideWords: Bool { hiddenLineID != nil && hiddenLineID == store.activeID }
+  private func libraryTitle(_ practice: Practice) -> String {
+    practice.id == hiddenLineID ? "Line hidden for recall" : practice.title
+  }
+
   private struct PendingTake {
     let owner: UUID
     let file: URL
@@ -49,7 +55,7 @@ struct ContentView: View {
   }
   private var filtered: [Practice] {
     store.practices.reversed().filter {
-      query.isEmpty || $0.title.localizedCaseInsensitiveContains(query)
+      query.isEmpty || libraryTitle($0).localizedCaseInsensitiveContains(query)
     }
   }
   private var active: Practice? { store.practices.first { $0.id == store.activeID } }
@@ -145,7 +151,7 @@ struct ContentView: View {
       Button("Not now", role: .cancel) {}
     } message: { _ in
       Text(
-        "Ichido uses the microphone only when you record a Take. You can listen and practice without granting access."
+        "Ichido uses the microphone only when you record a Take. You can play clips and saved Takes without microphone access."
       )
     }
     .alert("Microphone access is off", isPresented: $denied) {
@@ -227,9 +233,13 @@ struct ContentView: View {
                     Text("Resume Practice")
                     Image(systemName: "arrow.up.right").accessibilityHidden(true)
                   }.lineCaption()
-                  Text(active.title).font(.title2.weight(.medium))
+                  Text(libraryTitle(active)).font(.title2.weight(.medium))
                     .lineLimit(textSize.isAccessibilitySize ? nil : 3).fixedSize(
                       horizontal: false, vertical: true)
+                  if active.clipOrigin != nil {
+                    Text(active.libraryDetail).font(.caption).foregroundStyle(.secondary)
+                      .fixedSize(horizontal: false, vertical: true)
+                  }
                 }.frame(maxWidth: .infinity, alignment: .leading).contentShape(Rectangle())
               }.buttonStyle(.plain)
             }
@@ -263,7 +273,7 @@ struct ContentView: View {
                     .accessibilityHidden(true)
                 }
                 VStack(alignment: .leading, spacing: 5) {
-                  Text(p.title).font(.callout.weight(.semibold)).foregroundStyle(.primary)
+                  Text(libraryTitle(p)).font(.callout.weight(.semibold)).foregroundStyle(.primary)
                     .fixedSize(horizontal: false, vertical: true)
                   Text(p.takeCountLabel + " · " + p.libraryDetail)
                     .font(.caption).foregroundStyle(Color.primary.opacity(0.68)).fixedSize(
@@ -276,7 +286,7 @@ struct ContentView: View {
             }
             .buttonStyle(.plain)
             .listRowBackground(Color(uiColor: .secondarySystemGroupedBackground).opacity(0.85))
-            .accessibilityLabel(p.previewAccessibilityLabel)
+            .accessibilityLabel(p.previewAccessibilityLabel(title: libraryTitle(p)))
             .accessibilityHint("Previews this Practice without changing the active one")
             .accessibilityIdentifier(p.previewAccessibilityID)
             .swipeActions { Button("Delete", role: .destructive) { deleteID = p.id } }
@@ -316,7 +326,7 @@ struct ContentView: View {
 
   private var recallButton: some View {
     Button {
-      hideWords.toggle()
+      hiddenLineID = hideWords ? nil : store.activeID
     } label: {
       Text(hideWords ? "Show words" : "Hide words")
         .font(.subheadline.weight(.medium)).frame(minWidth: 44, minHeight: 44).contentShape(
@@ -372,8 +382,9 @@ struct ContentView: View {
             }
             if let note { Label(note, systemImage: "info.circle").font(.subheadline) }
             let latest = p.completeTakes.last
+            let comparison = p.practiceComparison
             if let ref = p.reference, let latest, textSize <= .xLarge {
-              let previous = p.practiceComparison?.0
+              let previous = comparison?.0
               PracticeTransport(
                 audio: audio, reference: store.url(for: ref),
                 latest: (latest.number, store.url(for: latest.file)),
@@ -387,17 +398,26 @@ struct ContentView: View {
                 )
                 .accessibilityIdentifier("echoPlayBoth")
               }
-              if let ref = p.reference { listen(["reference"], [ref], prominent: latest == nil) }
-              if let latest {
-                listen(["Take \(latest.number)"], [latest.file], prominent: p.reference == nil)
+              if let ref = p.reference {
+                listen(["reference"], [ref], prominent: latest == nil)
+                if let latest { listen(["Take \(latest.number)"], [latest.file]) }
               }
-              if p.reference == nil && latest == nil {
-                Text("Record a Take to hear it here.").foregroundStyle(.secondary)
-              }
-              if let (previous, latest) = p.practiceComparison {
+              if let (previous, latest) = comparison {
                 listen(
                   ["Take \(previous.number)", "Take \(latest.number)"],
-                  [previous.file, latest.file])
+                  [previous.file, latest.file], prominent: p.reference == nil)
+              }
+              if p.reference == nil {
+                if let latest {
+                  listen(["Take \(latest.number)"], [latest.file], prominent: comparison == nil)
+                }
+                if comparison == nil {
+                  Text(
+                    latest == nil
+                      ? "Record this line twice to hear your Takes back to back."
+                      : "Record again to compare your two Takes."
+                  ).font(.subheadline).foregroundStyle(Color.primary.opacity(0.75)).lineHeader()
+                }
               }
             }
           }
@@ -432,15 +452,27 @@ struct ContentView: View {
         }
       }
     } else {
-      VStack(spacing: 18) {
-        Image(systemName: "waveform").font(.largeTitle).foregroundStyle(Color.accentColor)
-        Text("Pick a line first").font(.title2.bold())
-        Text("Choose a clip or start with the sample in Library.").foregroundStyle(.secondary)
+      VStack(spacing: 0) {
+        ScrollView {
+          VStack(spacing: 18) {
+            if !textSize.isAccessibilitySize {
+              Image(systemName: "waveform").font(.largeTitle).foregroundStyle(Color.accentColor)
+                .accessibilityHidden(true)
+            }
+            Text("Pick a line first").font(.title2.bold())
+            Text("In Library, choose a clip, try the sample or write a line.")
+              .foregroundStyle(.secondary)
+          }
           .multilineTextAlignment(.center)
-        Button("Go to Library") { page = .library }.buttonStyle(.borderedProminent).tint(
-          Color(red: 0.02, green: 0.34, blue: 0.67)
-        ).foregroundStyle(.white)
-      }.padding().navigationTitle("Practice")
+          .frame(maxWidth: .infinity)
+          .padding()
+        }.clipped()
+        StudioAction(title: "Go to Library", shortTitle: "Library", symbol: "books.vertical") {
+          page = .library
+        }
+      }
+      .studioSurface()
+      .navigationTitle("Practice")
     }
   }
   private func listen(_ names: [String], _ filenames: [String], prominent: Bool = false)
@@ -451,12 +483,29 @@ struct ContentView: View {
   }
 
   private var writePanel: some View {
-    NavigationStack {
+    let wordCount = draft.split(whereSeparator: \.isWhitespace).count
+    let limit = 30
+    let excess = wordCount - limit
+    return NavigationStack {
       Form {
-        Section("Your sentence") {
+        Section {
           TextField("A line you want to say", text: $draft, axis: .vertical).lineLimit(2...8)
+        } header: {
+          Text("Your sentence")
+        } footer: {
+          if excess > 0 {
+            Text(
+              excess == 1
+                ? "Remove 1 word to use this line."
+                : "Remove \(excess) words to use this line."
+            )
+            .fontWeight(.semibold)
+            .foregroundStyle(.primary)
+            .accessibilityIdentifier("wordLimitWarning")
+          } else {
+            Text("Up to \(limit) words. Recording starts only when you tap Record.")
+          }
         }
-        Text("Up to 30 words. No recording is made until you tap Record.").font(.footnote)
       }.studioSurface().navigationTitle("Write a line").toolbar {
         ToolbarItem(placement: .cancellationAction) { Button("Cancel") { panel = nil } }
         ToolbarItem(placement: .confirmationAction) {
@@ -464,9 +513,7 @@ struct ContentView: View {
             do { open(try store.make(title: draft, referenceURL: nil)) } catch {
               self.error = error.localizedDescription
             }
-          }.disabled(
-            draft.split(whereSeparator: \.isWhitespace).count > 30
-              || draft.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+          }.disabled(wordCount == 0 || excess > 0)
         }
       }
     }
@@ -528,7 +575,7 @@ struct ContentView: View {
     historyID = nil
     page = .practice
     note = nil
-    hideWords = false
+    if hiddenLineID != id { hiddenLineID = nil }
   }
   private func start(_ id: UUID) {
     guard !requestingMic, recordOwner == nil else { return }
@@ -590,7 +637,7 @@ struct ContentView: View {
       try store.appendTake(to: pending.owner, file: pending.file, partial: pending.partial)
       try? FileManager.default.removeItem(at: pending.file)
       unsaved = nil
-      if !pending.partial && pending.owner == active?.id { hideWords = false }
+      if !pending.partial && pending.owner == hiddenLineID { hiddenLineID = nil }
       if pending.timedOut {
         note = "30-second limit reached. A partial Take is in History."
       } else if pending.partial {

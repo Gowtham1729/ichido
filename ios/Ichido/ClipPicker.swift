@@ -334,6 +334,6 @@ struct ClipPicker: View {
   }
 
   private func seconds(_ value: Double) -> String {
-    value.formatted(.number.precision(.fractionLength(1))) + " s"
+    value.formatted(.number.precision(.fractionLength(1...2))) + " s"
   }
 }
