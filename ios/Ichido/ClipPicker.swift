@@ -71,6 +71,7 @@ struct ClipPicker: View {
           }
         }
       }
+      .studioSurface()
       .navigationTitle(isSample ? "Try a sample" : "Pick a line")
       .navigationBarTitleDisplayMode(.inline)
       .toolbar {
@@ -108,14 +109,14 @@ struct ClipPicker: View {
       VStack(alignment: .leading, spacing: 8) {
         Text(Self.sampleLine).font(.title2.weight(.semibold))
         Text("Included with the app · Synthetic voice.")
-          .foregroundStyle(.secondary)
+          .foregroundStyle(.white)
         if ready {
           Text("Preset selection: \(seconds(start))–\(seconds(end))")
-            .font(.caption).foregroundStyle(.secondary)
+            .font(.caption).foregroundStyle(.white)
             .accessibilityIdentifier("samplePresetRange")
         }
       }
-      .padding(.vertical, 6)
+      .lineCard()
     }
   }
 
@@ -186,20 +187,15 @@ struct ClipPicker: View {
 
   private var previewSection: some View {
     Section {
-      Button {
-        if audio.isPlaying {
-          audio.stopPlaying()
-        } else if let reference = savedSample?.reference {
-          audio.play([store.url(for: reference)])
-        } else if let sourceURL {
-          audio.preview(sourceURL, start: start, end: end)
-        }
-      } label: {
-        Label(
-          audio.isPlaying ? "Stop preview" : (isSample ? "Play sample" : "Play selection"),
-          systemImage: audio.isPlaying ? "stop.fill" : "play.fill"
-        )
-      }
+      PlaybackRow(audio: audio, names: [isSample ? "sample" : "selection"],
+        urls: savedSample?.reference.map { [store.url(for: $0)] } ?? [],
+        prepare: {
+          if let reference = savedSample?.reference {
+            audio.play([store.url(for: reference)], names: ["sample"])
+          } else if let sourceURL {
+            audio.preview(sourceURL, start: start, end: end)
+          }
+        })
       .disabled(saving || (savedSample == nil && rangeProblem != nil))
       .accessibilityIdentifier("previewClip")
     } footer: {

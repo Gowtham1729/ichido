@@ -1,70 +1,112 @@
 import SwiftUI
 
-/// The two players are the comparison. These markers identify the recordings;
-/// they are not a waveform, timing graph, or assessment.
-struct EchoComparison: View {
-  let hasReference: Bool
-  let latestTakeNumber: Int?
-  let playBoth: () -> Void
-
-  @Environment(\.colorScheme) private var colorScheme
-
-  var body: some View {
-    VStack(alignment: .leading, spacing: 8) {
-      if hasReference, let latestTakeNumber {
-        Button(action: playBoth) {
-          Label("Play both in order", systemImage: "play.fill")
-            .font(.body.weight(.semibold))
-            .frame(minHeight: 44, alignment: .leading)
-        }
-        .buttonStyle(.borderless)
-        .accessibilityIdentifier("echoPlayBoth")
-        .accessibilityHint("Plays the reference, then Take \(latestTakeNumber).")
+extension View {
+  func studioSurface() -> some View {
+    scrollContentBackground(.hidden)
+      .background {
+        LinearGradient(
+          colors: [.accentColor.opacity(0.13), .clear],
+          startPoint: .topLeading, endPoint: .bottomTrailing
+        )
+        .background(Color(uiColor: .systemGroupedBackground)).ignoresSafeArea()
       }
-      track(
-        title: "Reference",
-        detail: hasReference
-          ? (latestTakeNumber == nil ? "Ready to listen" : "Plays first")
-          : "No reference attached",
-        filled: false, id: "echoReference")
-      track(
-        title: latestTakeNumber.map { "Latest Take \($0)" } ?? "Your Take",
-        detail: latestTakeNumber == nil
-          ? "No complete Take yet" : (hasReference ? "Plays second" : "Ready to listen"),
-        filled: latestTakeNumber != nil, id: "echoLatestTake")
-    }
-    .padding(.vertical, 4)
-    .accessibilityElement(children: .contain)
-    .accessibilityIdentifier("echoComparison")
   }
 
-  private func track(title: String, detail: String, filled: Bool, id: String) -> some View {
-    let tile = RoundedRectangle(cornerRadius: 12)
-    let foreground: Color = filled ? (colorScheme == .dark ? .black : .white) : .primary
+  func lineCard() -> some View {
+    foregroundStyle(.white).tint(.white)
+      .frame(maxWidth: .infinity, alignment: .leading)
+      .padding(.vertical, 8)
+      .listRowBackground(
+        ZStack(alignment: .bottomTrailing) {
+          LinearGradient(
+            colors: [
+              Color(red: 0.045, green: 0.12, blue: 0.32),
+              Color(red: 0.09, green: 0.33, blue: 0.68),
+            ], startPoint: .topLeading, endPoint: .bottomTrailing)
+          ForEach(0..<5) { i in
+            Circle().stroke(.cyan.opacity(0.15), lineWidth: 1.5)
+              .frame(width: CGFloat(120 + i * 24)).offset(x: 80, y: 90)
+          }
+        }.clipped().accessibilityHidden(true))
+  }
+}
 
-    return HStack(alignment: .firstTextBaseline, spacing: 10) {
-      Image(systemName: "speaker.wave.2")
-        .font(.body)
-        .accessibilityHidden(true)
-      VStack(alignment: .leading, spacing: 3) {
-        Text(title).font(.body.weight(.semibold))
-        Text(detail).font(.subheadline)
-          .foregroundStyle(filled ? foreground : Color.secondary)
-      }
-      .fixedSize(horizontal: false, vertical: true)
+struct PlaybackRow: View {
+  @ObservedObject var audio: PracticeAudio
+  let names: [String]
+  var urls: [URL] = []
+  var detail: String? = nil
+  var prepare: (() -> Void)? = nil
+
+  private var active: Bool { audio.phase != .idle && audio.playlist == urls }
+  private var phase: PracticeAudio.Phase { active ? audio.phase : .idle }
+  private var action: String {
+    switch phase {
+    case .idle: "Play"
+    case .loading: "Cancel loading"
+    case .playing: "Pause"
+    case .paused: "Resume"
     }
-    .foregroundStyle(foreground)
-    .padding(.horizontal, 14)
-    .padding(.vertical, 8)
-    .frame(maxWidth: .infinity, alignment: .leading)
-    .background {
-      if filled {
-        tile.fill(Color.accentColor)
+  }
+  private var title: String { action + " " + names.joined(separator: ", then ") }
+  private var status: String {
+    guard active else { return detail ?? "" }
+    if phase == .loading { return "Preparing audio…" }
+    let track =
+      names.count > 1 ? " · \(audio.index + 1) of \(names.count) · \(names[audio.index])" : ""
+    return (phase == .paused ? "Paused" : "Playing") + track
+  }
+
+  var body: some View {
+    Button {
+      if active {
+        audio.toggle()
+      } else if let prepare {
+        prepare()
       } else {
-        tile.strokeBorder(Color.secondary, lineWidth: 1)
+        audio.play(urls, names: names)
       }
+    } label: {
+      HStack(alignment: .top, spacing: 12) {
+        Image(
+          systemName: phase == .playing ? "pause.fill" : phase == .loading ? "xmark" : "play.fill"
+        )
+        .font(.body.bold()).frame(width: 44, height: 44)
+        .foregroundStyle(active ? Color(uiColor: .systemBackground) : .accentColor)
+        .background(Color.accentColor.opacity(active ? 1 : 0.12), in: Circle())
+        VStack(alignment: .leading, spacing: 4) {
+          Text(title).font(.headline).foregroundStyle(.primary).frame(
+            minHeight: status.isEmpty ? 44 : 0)
+          if active && phase != .loading {
+            TimelineView(.animation(minimumInterval: 0.1, paused: phase == .paused)) { _ in
+              let duration = max(audio.length, 0.001)
+              let elapsed = min(max(0, audio.position), duration)
+              let state = Text(status).font(.subheadline).foregroundStyle(Color.accentColor)
+              let time = Text(String(format: "%.1f / %.1f s", elapsed, duration))
+                .font(.caption.monospacedDigit()).foregroundStyle(.primary)
+              ViewThatFits(in: .horizontal) {
+                HStack {
+                  state.fixedSize()
+                  Spacer()
+                  time.fixedSize()
+                }
+                VStack(alignment: .leading, spacing: 2) {
+                  state
+                  time
+                }
+              }
+              ProgressView(value: elapsed, total: duration)
+            }
+          } else if !status.isEmpty {
+            Text(status).font(.subheadline).foregroundStyle(active ? Color.accentColor : .secondary)
+          }
+        }.fixedSize(horizontal: false, vertical: true)
+      }
+      .multilineTextAlignment(.leading)
+      .frame(maxWidth: .infinity, alignment: .leading).contentShape(Rectangle())
     }
-    .accessibilityElement(children: .combine)
-    .accessibilityIdentifier(id)
+    .buttonStyle(.plain)
+    .accessibilityLabel(title)
+    .accessibilityValue(status)
   }
 }

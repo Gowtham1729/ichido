@@ -1,5 +1,6 @@
 import AVFoundation
 import Combine
+import UIKit
 import Foundation
 
 enum PracticeAudioError: LocalizedError {
@@ -22,7 +23,39 @@ final class PracticeAudio: NSObject, ObservableObject, AVAudioPlayerDelegate,
   static let maximumDuration: TimeInterval = 30
   static let minimumDuration: TimeInterval = 0.25
 
-  @Published private(set) var isPlaying = false
+  enum Phase { case idle, loading, playing, paused }
+  @Published private(set) var phase: Phase = .idle
+  private(set) var playlist: [URL] = []
+  private(set) var index = 0
+  private var names: [String] = []
+  var isPlaying: Bool { phase == .playing }
+  var position: Double { player?.currentTime ?? 0 }
+  var length: Double { player?.duration ?? 0 }
+
+  func toggle() {
+    switch phase {
+    case .idle: break
+    case .loading: stopPlaying()
+    case .playing:
+      guard let player, player.isPlaying else { return }
+      player.pause()
+      phase = .paused
+      announce("Paused")
+    case .paused:
+      guard player?.play() == true else {
+        stopPlaying()
+        issue = "Couldn’t resume playback. Try again."
+        return
+      }
+      phase = .playing
+      announce("Resumed")
+    }
+  }
+
+  private func announce(_ message: String) {
+    guard UIAccessibility.isVoiceOverRunning else { return }
+    UIAccessibility.post(notification: .announcement, argument: message)
+  }
   @Published private(set) var recording = false
   @Published var issue: String?
   var didInterrupt: (() -> Void)?
@@ -164,10 +197,13 @@ final class PracticeAudio: NSObject, ObservableObject, AVAudioPlayerDelegate,
     }
   }
 
-  func play(_ urls: [URL]) {
+  func play(_ urls: [URL], names: [String] = []) {
     guard !recording, !urls.isEmpty else { return }
     stopPlaying()
     issue = nil
+    playlist = urls
+    self.names = names
+    phase = .loading
     queue = urls
     startNextPlayback()
   }
@@ -176,10 +212,14 @@ final class PracticeAudio: NSObject, ObservableObject, AVAudioPlayerDelegate,
     previewTask?.cancel()
     previewTask = nil
     let wasPlaying = player != nil
+    player?.delegate = nil
     player?.stop()
     player = nil
     queue.removeAll()
-    isPlaying = false
+    playlist = []
+    names = []
+    index = 0
+    phase = .idle
     if let previewFile {
       try? FileManager.default.removeItem(at: previewFile)
       self.previewFile = nil
@@ -189,8 +229,8 @@ final class PracticeAudio: NSObject, ObservableObject, AVAudioPlayerDelegate,
 
   private func startNextPlayback() {
     guard !queue.isEmpty else {
+      announce("Playback complete")
       stopPlaying()
-      deactivate()
       return
     }
     do {
@@ -201,7 +241,11 @@ final class PracticeAudio: NSObject, ObservableObject, AVAudioPlayerDelegate,
       next.delegate = self
       guard next.play() else { throw PracticeAudioError.unsupported }
       player = next
-      isPlaying = true
+      index = max(0, playlist.count - queue.count - 1)
+      phase = .playing
+      if names.indices.contains(index) {
+        announce("Playing " + names[index])
+      }
     } catch {
       stopPlaying()
       deactivate()
@@ -334,6 +378,7 @@ final class PracticeAudio: NSObject, ObservableObject, AVAudioPlayerDelegate,
       issue = "Couldn’t prepare this selection for playback."
       return
     }
+    phase = .loading
     previewTask = Task { [weak self] in
       var ownsFile = true
       defer { if ownsFile { try? FileManager.default.removeItem(at: destination) } }
@@ -349,6 +394,7 @@ final class PracticeAudio: NSObject, ObservableObject, AVAudioPlayerDelegate,
       } catch {
         guard !Task.isCancelled, let self else { return }
         self.previewTask = nil
+        self.stopPlaying()
         self.issue = "Couldn’t preview this selection. Adjust the range or try another clip."
       }
     }

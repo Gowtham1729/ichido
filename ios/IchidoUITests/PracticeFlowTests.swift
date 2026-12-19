@@ -21,7 +21,7 @@ final class PracticeFlowTests: XCTestCase {
     XCTAssertTrue(app.buttons["Open in Practice"].waitForExistence(timeout: 5))
     XCTAssertTrue(app.staticTexts[first].exists)
     attach("Library preview without switching", app: app)
-    app.buttons["Done"].tap()
+    app.navigationBars.buttons.element(boundBy: 0).tap()
 
     tab("Practice", in: app).tap()
     assertActive(second, in: app)
@@ -30,6 +30,11 @@ final class PracticeFlowTests: XCTestCase {
     app.launch()
     tab("Practice", in: app).tap()
     assertActive(second, in: app)
+    tab("Library", in: app).tap()
+    reveal(savedPractice(first, in: app), in: app)
+    savedPractice(first, in: app).tap()
+    app.buttons["Open in Practice"].tap()
+    assertActive(first, in: app)
   }
 
   @MainActor
@@ -38,6 +43,10 @@ final class PracticeFlowTests: XCTestCase {
     app.launch()
     let sampleTitle = "The review can move to Friday."
     let saved = savedPractice(sampleTitle, in: app)
+    // A previous installation may have a sample below the visible List cells.
+    if !saved.exists && app.buttons["Add a Practice"].exists {
+      for _ in 0..<4 where !saved.exists { app.swipeUp() }
+    }
     if saved.exists { deletePractice(saved, in: app) }
     chooseStart("Try the sample", in: app)
     let confirm = app.buttons["confirmClip"].firstMatch
@@ -61,6 +70,14 @@ final class PracticeFlowTests: XCTestCase {
     reveal(reference, in: app)
     XCTAssertTrue(reference.isHittable)
     attach("Sample practice with reference", app: app)
+    reference.tap()
+    let pause = app.buttons["Pause reference"].firstMatch
+    pause.tap()
+    let resume = app.buttons["Resume reference"].firstMatch
+    XCTAssertTrue(resume.waitForExistence(timeout: 2))
+    attach("Reference paused", app: app)
+    resume.tap()
+    XCTAssertTrue(reference.waitForExistence(timeout: 5))
 
     tab("Library", in: app).tap()
     chooseStart("Try the sample", in: app)
@@ -112,7 +129,7 @@ final class PracticeFlowTests: XCTestCase {
     history.tap()
     XCTAssertTrue(app.staticTexts["Line hidden for recall"].waitForExistence(timeout: 5))
     XCTAssertFalse(app.staticTexts[line].exists)
-    app.buttons["Done"].tap()
+    app.navigationBars.buttons.element(boundBy: 0).tap()
     XCTAssertFalse(app.staticTexts[line].exists)
     let show = app.buttons["Show words"].firstMatch
     reveal(show, in: app)
