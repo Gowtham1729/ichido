@@ -48,13 +48,23 @@ extension View {
   }
 
   func lineCaption() -> some View {
-    font(.subheadline.weight(.semibold)).foregroundStyle(Color.accentColor)
+    font(.footnote.weight(.semibold)).tracking(0.25).foregroundStyle(Color.accentColor)
+  }
+
+  @ViewBuilder
+  func playerLeading(spacing: CGFloat = 0) -> some View {
+    if #available(iOS 26, *) {
+      lineHeight(.tight).lineSpacing(spacing)
+    } else {
+      self
+    }
   }
 
   func lineTitle() -> some View {
-    font(.title.weight(.semibold).leading(.tight)).lineLimit(nil).fixedSize(
+    font(.title.weight(.medium)).tracking(-0.4).lineLimit(nil).fixedSize(
       horizontal: false, vertical: true
     )
+    .playerLeading(spacing: 6)
     .accessibilityAddTraits(.isHeader)
   }
 }
@@ -91,10 +101,17 @@ struct StudioAction: View {
 }
 
 struct PlaybackRow: View {
+  @Environment(\.dynamicTypeSize) private var textSize
   @ObservedObject var audio: PracticeAudio
   let names: [String]
   var urls: [URL] = []
   var prominent = false
+  enum Presentation {
+    case row
+    case comparison
+    case shortcut(label: String, symbol: String)
+  }
+  var presentation: Presentation = .row
   var detail: String? = nil
   var prepare: (() -> Void)? = nil
 
@@ -110,13 +127,43 @@ struct PlaybackRow: View {
     }
   }
   private var title: String { action + " " + names.joined(separator: ", then ") }
-  private var displayTitle: String { action + " " + names.joined(separator: " → ") }
+  // Voice Control accepts the visible wording as well as the complete spoken sequence.
+  private var inputLabels: [Text] {
+    switch presentation {
+    case .comparison: [Text(action + " comparison"), Text(title)]
+    case .shortcut(let name, _): [Text(name), Text(title)]
+    case .row: [Text(title), Text(displayTitle)]
+    }
+  }
+  private var displayTitle: String {
+    if active || prominent { return action + " " + names.joined(separator: " → ") }
+    return displayName
+  }
+  private var displayName: String {
+    let text = names.joined(separator: " → ")
+    return text.prefix(1).uppercased() + text.dropFirst()
+  }
+  private var transportSymbol: String {
+    phase == .playing ? "pause.fill" : phase == .loading ? "xmark" : "play.fill"
+  }
   private var status: String {
-    guard active else { return detail ?? "" }
-    if phase == .loading { return "Preparing audio…" }
-    let track =
-      names.count > 1 ? " · \(audio.index + 1) of \(names.count) · \(names[audio.index])" : ""
-    return (phase == .paused ? "Paused" : "Playing") + track
+    active ? PlaybackProgress.status(audio) : detail ?? ""
+  }
+
+  private var transportIcon: some View {
+    Image(systemName: transportSymbol)
+      .font(prominent || active ? .title2.weight(.semibold) : .body.weight(.semibold))
+      .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
+      .foregroundStyle(emphasized ? Color(uiColor: .systemBackground) : .accentColor)
+      .frame(width: 56, height: prominent || active ? 56 : 44)
+      .background {
+        if emphasized {
+          Circle().fill(Color.accentColor.gradient)
+        } else if prominent {
+          Circle().fill(Color.accentColor.opacity(0.12))
+        }
+      }
+      .accessibilityHidden(true)
   }
 
   var body: some View {
@@ -129,53 +176,165 @@ struct PlaybackRow: View {
         audio.play(urls, names: names)
       }
     } label: {
-      HStack(alignment: .top, spacing: 12) {
-        Image(
-          systemName: phase == .playing ? "pause.fill" : phase == .loading ? "xmark" : "play.fill"
-        )
-        .font(.body.weight(.semibold)).dynamicTypeSize(...DynamicTypeSize.xxxLarge).frame(
-          width: 44, height: 44
-        )
-        .foregroundStyle(emphasized ? Color(uiColor: .systemBackground) : .accentColor)
-        .background(Color.accentColor.opacity(emphasized ? 1 : 0.12), in: Circle())
-        VStack(alignment: .leading, spacing: 4) {
-          Text(displayTitle).font(.body.weight(emphasized ? .semibold : .regular).leading(.tight))
-            .foregroundStyle(.primary).frame(
-              minHeight: status.isEmpty ? 44 : 0)
-          if active && phase != .loading {
-            TimelineView(.animation(minimumInterval: 0.1, paused: phase == .paused)) { _ in
-              let duration = max(audio.length, 0.001)
-              let elapsed = min(max(0, audio.position), duration)
-              let state = Text(status).font(.footnote.weight(.medium)).foregroundStyle(
-                Color.accentColor)
-              let time = Text(String(format: "%.1f / %.1f s", elapsed, duration))
-                .font(.caption.monospacedDigit()).foregroundStyle(.primary)
-              ViewThatFits(in: .horizontal) {
-                HStack {
-                  state.fixedSize()
-                  Spacer()
-                  time.fixedSize()
-                }
-                VStack(alignment: .leading, spacing: 2) {
-                  state
-                  time
-                }
-              }
-              ProgressView(value: elapsed, total: duration)
-            }
-          } else if !status.isEmpty {
-            Text(status).font(.subheadline).foregroundStyle(active ? Color.accentColor : .secondary)
+      switch presentation {
+      case .comparison:
+        HStack(spacing: 16) {
+          transportIcon
+          VStack(alignment: .leading, spacing: 3) {
+            Text(action + " comparison").font(.title3.weight(.semibold))
+            Text(displayName).font(.subheadline.weight(.medium))
+              .foregroundStyle(Color.primary.opacity(0.76))
           }
-        }.fixedSize(horizontal: false, vertical: true)
+          .fixedSize(horizontal: false, vertical: true)
+        }
+        .multilineTextAlignment(.leading)
+        .frame(maxWidth: .infinity, minHeight: 80, alignment: .leading)
+        .contentShape(Rectangle())
+      case .shortcut(let name, let symbol):
+        VStack(spacing: 6) {
+          Image(systemName: active ? transportSymbol : symbol)
+            .font(.title3.weight(.medium))
+            .frame(width: 38, height: 38)
+            .foregroundStyle(active ? Color(uiColor: .systemBackground) : Color.accentColor)
+            .background(active ? Color.accentColor : .clear, in: Circle())
+            .accessibilityHidden(true)
+          Text(name).font(.footnote.weight(.semibold)).multilineTextAlignment(.center)
+            .fixedSize(horizontal: false, vertical: true)
+        }
+        .frame(maxWidth: .infinity, minHeight: 80)
+        .contentShape(Rectangle())
+      case .row:
+        let largeText = textSize.isAccessibilitySize
+        let showProgress = active && phase != .loading
+        VStack(alignment: .leading, spacing: 6) {
+          HStack(spacing: 14) {
+            transportIcon
+            VStack(alignment: .leading, spacing: 6) {
+              Text(displayTitle)
+                .font(emphasized ? .headline : .body.weight(.medium))
+                .foregroundStyle(.primary)
+              if showProgress {
+                if !largeText { PlaybackProgress(audio: audio) }
+              } else if !status.isEmpty {
+                Text(status).font(.footnote)
+                  .foregroundStyle(active ? Color.accentColor : Color.primary.opacity(0.7))
+              }
+            }.fixedSize(horizontal: false, vertical: true)
+          }
+          if largeText && showProgress { PlaybackProgress(audio: audio) }
+        }
+        .playerLeading()
+        .padding(.vertical, prominent || active ? 10 : 5)
+        .multilineTextAlignment(.leading)
+        .frame(maxWidth: .infinity, alignment: .leading).contentShape(Rectangle())
       }
-      .padding(.vertical, 5)
-      .multilineTextAlignment(.leading)
-      .frame(maxWidth: .infinity, alignment: .leading).contentShape(Rectangle())
     }
     .buttonStyle(.plain)
     .accessibilityLabel(title)
     .accessibilityValue(status)
+    .accessibilityInputLabels(inputLabels)
+    .accessibilityAddTraits(active ? .isSelected : [])
     .listRowInsets(EdgeInsets(top: 0, leading: 8, bottom: 0, trailing: 8))
     .listRowBackground(Color.clear)
+    .listRowSeparator(.hidden)
+  }
+}
+
+private struct PlaybackProgress: View {
+  @Environment(\.dynamicTypeSize) private var textSize
+  @ObservedObject var audio: PracticeAudio
+
+  static func status(_ audio: PracticeAudio, stackClip: Bool = false) -> String {
+    if audio.phase == .loading { return "Preparing audio…" }
+    guard audio.phase != .idle else { return "" }
+    let count = audio.playlist.count
+    let part = count > 1 ? " · \(audio.index + 1) of \(count)" : ""
+    let separator = stackClip ? "\n" : " · "
+    let track =
+      audio.currentClipName.map { separator + $0.prefix(1).uppercased() + $0.dropFirst() } ?? ""
+    return (audio.phase == .paused ? "Paused" : "Playing") + part + track
+  }
+
+  var body: some View {
+    let status = Self.status(audio, stackClip: textSize.isAccessibilitySize)
+    VStack(spacing: 8) {
+      TimelineView(.animation(minimumInterval: 0.1, paused: audio.phase == .paused)) { _ in
+        let duration = max(audio.length, 0.001)
+        let elapsed = min(max(0, audio.position), duration)
+        let metadata: Font = textSize.isAccessibilitySize ? .caption2 : .footnote
+        let state = Text(status).font(metadata.weight(.medium)).foregroundStyle(
+          Color.accentColor)
+        let time = Text(String(format: "%.1f / %.1f s", elapsed, duration))
+          .font(metadata.monospacedDigit()).foregroundStyle(.primary)
+        ViewThatFits(in: .horizontal) {
+          HStack {
+            state.fixedSize()
+            Spacer()
+            time.fixedSize()
+          }
+          VStack(alignment: .leading, spacing: 2) {
+            state
+            time
+          }
+        }
+        ProgressView(value: elapsed, total: duration)
+      }
+    }
+  }
+}
+
+/// The whole group has one timeline. Starting or pausing a clip must not move
+/// any of the buttons under a finger or remove the name of the selected clip.
+struct PracticeTransport: View {
+  @ObservedObject var audio: PracticeAudio
+  let reference: URL
+  let latest: (number: Int, url: URL)
+  let previous: (number: Int, url: URL)?
+  @Environment(\.colorScheme) private var scheme
+  @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
+
+  private var playingHere: Bool {
+    guard audio.phase != .idle, let first = audio.playlist.first else { return false }
+    return first == reference || first == latest.url || first == previous?.url
+  }
+
+  private var groupColor: Color {
+    if reduceTransparency { return Color(uiColor: .secondarySystemGroupedBackground) }
+    return .white.opacity(scheme == .dark ? 0.085 : 0.6)
+  }
+
+  var body: some View {
+    let take = "Take \(latest.number)"
+    VStack(spacing: 14) {
+      PlaybackRow(
+        audio: audio, names: ["reference", take], urls: [reference, latest.url],
+        prominent: true, presentation: .comparison
+      )
+      .accessibilityIdentifier("echoPlayBoth")
+      HStack(alignment: .top, spacing: 4) {
+        PlaybackRow(
+          audio: audio, names: ["reference"], urls: [reference],
+          presentation: .shortcut(label: "Reference", symbol: "waveform"))
+        PlaybackRow(
+          audio: audio, names: [take], urls: [latest.url],
+          presentation: .shortcut(label: take, symbol: "person.wave.2"))
+        if let previous {
+          PlaybackRow(
+            audio: audio, names: ["Take \(previous.number)", take],
+            urls: [previous.url, latest.url],
+            presentation: .shortcut(
+              label: "Take \(previous.number) → \(latest.number)", symbol: "play.square.stack"))
+        }
+      }
+      .padding(6)
+      .background(groupColor, in: RoundedRectangle(cornerRadius: 24))
+      if playingHere {
+        if audio.phase == .loading {
+          Text("Preparing audio…").font(.footnote)
+        } else {
+          PlaybackProgress(audio: audio).padding(.horizontal, 4)
+        }
+      }
+    }
   }
 }

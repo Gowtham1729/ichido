@@ -227,7 +227,7 @@ struct ContentView: View {
                     Text("Resume Practice")
                     Image(systemName: "arrow.up.right").accessibilityHidden(true)
                   }.lineCaption()
-                  Text(active.title).font(.title2.weight(.semibold))
+                  Text(active.title).font(.title2.weight(.medium))
                     .lineLimit(textSize.isAccessibilitySize ? nil : 3).fixedSize(
                       horizontal: false, vertical: true)
                 }.frame(maxWidth: .infinity, alignment: .leading).contentShape(Rectangle())
@@ -258,18 +258,15 @@ struct ContentView: View {
               HStack(spacing: 12) {
                 if !textSize.isAccessibilitySize {
                   Image(systemName: p.reference == nil ? "text.alignleft" : "waveform")
-                    .font(.callout.weight(.medium)).foregroundStyle(Color.accentColor)
-                    .frame(width: 36, height: 36)
-                    .background(
-                      Color.accentColor.opacity(0.09), in: RoundedRectangle(cornerRadius: 11)
-                    )
+                    .font(.body.weight(.semibold)).foregroundStyle(Color.accentColor)
+                    .frame(width: 24)
                     .accessibilityHidden(true)
                 }
                 VStack(alignment: .leading, spacing: 5) {
-                  Text(p.title).font(.body.weight(.medium)).foregroundStyle(.primary)
+                  Text(p.title).font(.callout.weight(.semibold)).foregroundStyle(.primary)
                     .fixedSize(horizontal: false, vertical: true)
                   Text(p.takeCountLabel + " · " + p.libraryDetail)
-                    .font(.caption).foregroundStyle(.secondary).fixedSize(
+                    .font(.caption).foregroundStyle(Color.primary.opacity(0.68)).fixedSize(
                       horizontal: false, vertical: true)
                 }
                 Spacer(minLength: 0)
@@ -321,8 +318,9 @@ struct ContentView: View {
     Button {
       hideWords.toggle()
     } label: {
-      Label(hideWords ? "Show words" : "Hide words", systemImage: hideWords ? "eye" : "eye.slash")
-        .font(.subheadline).frame(minHeight: 44).contentShape(Rectangle())
+      Text(hideWords ? "Show words" : "Hide words")
+        .font(.subheadline.weight(.medium)).frame(minWidth: 44, minHeight: 44).contentShape(
+          Rectangle())
     }.buttonStyle(.borderless)
   }
 
@@ -374,20 +372,33 @@ struct ContentView: View {
             }
             if let note { Label(note, systemImage: "info.circle").font(.subheadline) }
             let latest = p.completeTakes.last
-            if let ref = p.reference, let latest {
-              listen(["reference", "Take \(latest.number)"], [ref, latest.file], prominent: true)
+            if let ref = p.reference, let latest, textSize <= .xLarge {
+              let previous = p.practiceComparison?.0
+              PracticeTransport(
+                audio: audio, reference: store.url(for: ref),
+                latest: (latest.number, store.url(for: latest.file)),
+                previous: previous.map { ($0.number, store.url(for: $0.file)) }
+              )
+              .lineHeader()
+            } else {
+              if let ref = p.reference, let latest {
+                listen(
+                  ["reference", "Take \(latest.number)"], [ref, latest.file], prominent: true
+                )
                 .accessibilityIdentifier("echoPlayBoth")
-            }
-            if let ref = p.reference { listen(["reference"], [ref], prominent: latest == nil) }
-            if let latest {
-              listen(["Take \(latest.number)"], [latest.file], prominent: p.reference == nil)
-            }
-            if p.reference == nil && latest == nil {
-              Text("Record a Take to hear it here.").foregroundStyle(.secondary)
-            }
-            if let (previous, latest) = p.practiceComparison {
-              listen(
-                ["Take \(previous.number)", "Take \(latest.number)"], [previous.file, latest.file])
+              }
+              if let ref = p.reference { listen(["reference"], [ref], prominent: latest == nil) }
+              if let latest {
+                listen(["Take \(latest.number)"], [latest.file], prominent: p.reference == nil)
+              }
+              if p.reference == nil && latest == nil {
+                Text("Record a Take to hear it here.").foregroundStyle(.secondary)
+              }
+              if let (previous, latest) = p.practiceComparison {
+                listen(
+                  ["Take \(previous.number)", "Take \(latest.number)"],
+                  [previous.file, latest.file])
+              }
             }
           }
         }
