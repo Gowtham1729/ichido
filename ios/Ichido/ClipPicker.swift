@@ -107,16 +107,16 @@ struct ClipPicker: View {
   private var sampleIntro: some View {
     Section("Line included with the sample") {
       VStack(alignment: .leading, spacing: 8) {
-        Text(Self.sampleLine).font(.title2.weight(.semibold))
+        Text(Self.sampleLine).lineTitle()
         Text("Included with the app · Synthetic voice.")
-          .foregroundStyle(.white)
+          .foregroundStyle(.secondary)
         if ready {
           Text("Preset selection: \(seconds(start))–\(seconds(end))")
-            .font(.caption).foregroundStyle(.white)
+            .font(.caption).foregroundStyle(.secondary)
             .accessibilityIdentifier("samplePresetRange")
         }
       }
-      .lineCard()
+      .lineHeader()
     }
   }
 
@@ -188,15 +188,18 @@ struct ClipPicker: View {
   private var previewSection: some View {
     let name = isSample ? "sample" : "selection"
     return Section {
-      PlaybackRow(audio: audio, names: [name],
+      PlaybackRow(
+        audio: audio, names: [name],
         urls: savedSample?.reference.map { [store.url(for: $0)] } ?? [],
+        prominent: true,
         prepare: {
           if let reference = savedSample?.reference {
             audio.play([store.url(for: reference)], names: [name])
           } else if let sourceURL {
             audio.preview(sourceURL, start: start, end: end, name: name)
           }
-        })
+        }
+      )
       .disabled(saving || (savedSample == nil && rangeProblem != nil))
       .accessibilityIdentifier("previewClip")
     } footer: {

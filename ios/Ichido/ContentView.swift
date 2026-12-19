@@ -20,6 +20,7 @@ private enum Panel: Identifiable {
 struct ContentView: View {
   @StateObject private var store = PracticeStore()
   @StateObject private var audio = PracticeAudio()
+  @Environment(\.dynamicTypeSize) private var textSize
   @Environment(\.scenePhase) private var scenePhase
   @Environment(\.openURL) private var openURL
   @State private var page: Page = .library
@@ -193,7 +194,7 @@ struct ContentView: View {
             Label("ICHIDO", systemImage: "waveform").font(.caption.bold())
             Text("Practise one line at a time").font(.title.bold())
             Text("Listen to a clip, record your voice and compare.").font(.subheadline)
-          }.lineCard()
+          }.lineHeader()
         }
         Section {
           VStack(spacing: 12) {
@@ -214,34 +215,34 @@ struct ContentView: View {
             }.font(.callout).buttonStyle(.borderless)
           }.padding(.vertical, 4)
         }
-      } else {
+      } else if query.isEmpty {
         Section {
-          Button {
-            importing = true
-          } label: {
-            Label {
-              VStack(alignment: .leading) {
-                Text("Use a clip").bold()
-                Text("An audio file on this iPhone").font(.caption).foregroundStyle(.secondary)
-              }
-            } icon: {
-              Image(systemName: "waveform.badge.plus").foregroundStyle(Color.accentColor)
+          VStack(alignment: .leading, spacing: 10) {
+            if let active {
+              Button {
+                open(active.id)
+              } label: {
+                VStack(alignment: .leading, spacing: 5) {
+                  HStack(spacing: 6) {
+                    Text("Resume Practice")
+                    Image(systemName: "arrow.up.right").accessibilityHidden(true)
+                  }.lineCaption()
+                  Text(active.title).font(.title2.weight(.semibold))
+                    .lineLimit(textSize.isAccessibilitySize ? nil : 3).fixedSize(
+                      horizontal: false, vertical: true)
+                }.frame(maxWidth: .infinity, alignment: .leading).contentShape(Rectangle())
+              }.buttonStyle(.plain)
             }
-          }.buttonStyle(.plain)
-          if let active {
             Button {
-              open(active.id)
+              importing = true
             } label: {
-              Label {
-                VStack(alignment: .leading, spacing: 2) {
-                  Text("Resume Practice").font(.headline)
-                  Text(active.title).font(.body)
-                }
-              } icon: {
-                Image(systemName: "arrow.right.circle.fill")
-              }
-            }.buttonStyle(.plain).lineCard()
-          }
+              Label("Use a clip", systemImage: "waveform.badge.plus")
+                .font(.subheadline.weight(.semibold)).padding(.horizontal, 16)
+                .frame(minHeight: 44)
+                .background(.regularMaterial, in: Capsule())
+            }.buttonStyle(.borderless)
+              .accessibilityHint("Choose an audio file on this iPhone")
+          }.lineHeader()
         }
       }
       if !store.practices.isEmpty {
@@ -254,17 +255,30 @@ struct ContentView: View {
               audio.stopPlaying()
               savedID = p.id
             } label: {
-              HStack {
-                VStack(alignment: .leading, spacing: 5) {
-                  Text(p.title).font(.headline).foregroundStyle(.primary)
-                  Text(p.libraryDetail).font(.caption).foregroundStyle(.secondary)
-                  Text(p.takeCountLabel).font(.subheadline).foregroundStyle(.secondary)
+              HStack(spacing: 12) {
+                if !textSize.isAccessibilitySize {
+                  Image(systemName: p.reference == nil ? "text.alignleft" : "waveform")
+                    .font(.callout.weight(.medium)).foregroundStyle(Color.accentColor)
+                    .frame(width: 36, height: 36)
+                    .background(
+                      Color.accentColor.opacity(0.09), in: RoundedRectangle(cornerRadius: 11)
+                    )
+                    .accessibilityHidden(true)
                 }
-                Spacer()
+                VStack(alignment: .leading, spacing: 5) {
+                  Text(p.title).font(.body.weight(.medium)).foregroundStyle(.primary)
+                    .fixedSize(horizontal: false, vertical: true)
+                  Text(p.takeCountLabel + " · " + p.libraryDetail)
+                    .font(.caption).foregroundStyle(.secondary).fixedSize(
+                      horizontal: false, vertical: true)
+                }
+                Spacer(minLength: 0)
                 Image(systemName: "chevron.right").font(.caption).foregroundStyle(.secondary)
-              }.contentShape(Rectangle())
+                  .accessibilityHidden(true)
+              }.padding(.vertical, 4).contentShape(Rectangle())
             }
             .buttonStyle(.plain)
+            .listRowBackground(Color(uiColor: .secondarySystemGroupedBackground).opacity(0.85))
             .accessibilityLabel(p.previewAccessibilityLabel)
             .accessibilityHint("Previews this Practice without changing the active one")
             .accessibilityIdentifier(p.previewAccessibilityID)
@@ -275,6 +289,8 @@ struct ContentView: View {
       }
     }
     .studioSurface()
+    .listSectionSpacing(.compact)
+    .contentMargins(.top, 12, for: .scrollContent)
     .navigationTitle("Library")
     .searchable(text: $query, prompt: "Search Practices")
     .toolbar {
@@ -301,53 +317,54 @@ struct ContentView: View {
     }
   }
 
+  private var recallButton: some View {
+    Button {
+      hideWords.toggle()
+    } label: {
+      Label(hideWords ? "Show words" : "Hide words", systemImage: hideWords ? "eye" : "eye.slash")
+        .font(.subheadline).frame(minHeight: 44).contentShape(Rectangle())
+    }.buttonStyle(.borderless)
+  }
+
   @ViewBuilder private var practicePage: some View {
     if let p = active {
       VStack(spacing: 0) {
         List {
           Section {
-            VStack(alignment: .leading, spacing: 12) {
+            VStack(alignment: .leading, spacing: 6) {
               let byEar = p.isByEar
-              Label(
-                byEar ? "AUDIO CLIP" : p.sample ? "SAMPLE LINE" : "WRITTEN LINE",
-                systemImage: "quote.opening"
-              ).font(.caption.weight(.bold))
+              if byEar {
+                Text("Audio clip").lineCaption()
+              } else {
+                HStack(spacing: 8) {
+                  Text(p.sample ? "Sample line" : "Written line").lineCaption()
+                  if !textSize.isAccessibilitySize {
+                    Spacer(minLength: 0)
+                    recallButton
+                  }
+                }
+              }
               Text(byEar ? "Practice by ear" : hideWords ? "Say the line from memory." : p.title)
-                .font(.title.weight(.semibold)).lineLimit(nil)
-                .fixedSize(horizontal: false, vertical: true)
-                .accessibilityAddTraits(.isHeader)
+                .lineTitle()
                 .accessibilityIdentifier("activeLine")
+              if !byEar && textSize.isAccessibilitySize { recallButton }
               if byEar {
                 if p.clipOrigin != nil {
                   Text(p.title).font(.headline).lineLimit(nil)
                     .fixedSize(horizontal: false, vertical: true)
                     .accessibilityIdentifier("activeClipName")
-                  Text(p.libraryDetail).font(.caption)
+                  Text(p.libraryDetail).font(.caption).foregroundStyle(.secondary)
                     .fixedSize(horizontal: false, vertical: true)
                 }
-                Text("Listen to the reference, then record your version.")
-              } else {
-                Button {
-                  hideWords.toggle()
-                } label: {
-                  Label(
-                    hideWords ? "Show words" : "Hide words",
-                    systemImage: hideWords ? "eye" : "eye.slash")
-                }.buttonStyle(.bordered)
+                Text("Listen to the reference, then record your version.").font(.subheadline)
               }
-            }
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .lineCard()
-          }
-          if let pending = unsaved, pending.owner != p.id {
-            Section("Take not saved") {
+            }.lineHeader()
+            if let pending = unsaved, pending.owner != p.id {
               Button("Return to the unsaved Take") { open(pending.owner) }
             }
-          }
-          if let unsaved, unsaved.owner == p.id {
-            Section("Take not saved") {
+            if let unsaved, unsaved.owner == p.id {
               Text(
-                "Your recording is still available for this session. Free some space and try again."
+                "Take not saved. Your recording is still available for this session. Free some space and try again."
               )
               Button("Retry saving") { persist(unsaved) }
               Button("Discard unsaved Take", role: .destructive) {
@@ -355,16 +372,16 @@ struct ContentView: View {
                 self.unsaved = nil
               }
             }
-          }
-          if let note { Section { Label(note, systemImage: "info.circle").font(.subheadline) } }
-          Section {
+            if let note { Label(note, systemImage: "info.circle").font(.subheadline) }
             let latest = p.completeTakes.last
             if let ref = p.reference, let latest {
-              listen(["reference", "Take \(latest.number)"], [ref, latest.file])
+              listen(["reference", "Take \(latest.number)"], [ref, latest.file], prominent: true)
                 .accessibilityIdentifier("echoPlayBoth")
             }
-            if let ref = p.reference { listen(["reference"], [ref]) }
-            if let latest { listen(["Take \(latest.number)"], [latest.file]) }
+            if let ref = p.reference { listen(["reference"], [ref], prominent: latest == nil) }
+            if let latest {
+              listen(["Take \(latest.number)"], [latest.file], prominent: p.reference == nil)
+            }
             if p.reference == nil && latest == nil {
               Text("Record a Take to hear it here.").foregroundStyle(.secondary)
             }
@@ -374,22 +391,18 @@ struct ContentView: View {
             }
           }
         }
-        .studioSurface()
-        // A separate control region keeps scrolling content away from Record’s hit target.
+        .scrollContentBackground(.hidden)
+        .contentMargins(.top, 10, for: .scrollContent)
         .clipped()
-        VStack(spacing: 4) {
-          Button {
-            start(p.id)
-          } label: {
-            Label(requestingMic ? "Opening microphone…" : "Record a Take", systemImage: "mic.fill")
-              .frame(maxWidth: .infinity, minHeight: 32)
-          }
-          .accessibilityIdentifier("recordTake").buttonStyle(.borderedProminent).tint(
-            Color(red: 0.02, green: 0.34, blue: 0.67)
-          ).foregroundStyle(.white).controlSize(.large).disabled(requestingMic || unsaved != nil)
-        }
-        .padding(.horizontal).padding(.vertical, 6).background(.bar)
+        StudioAction(
+          title: requestingMic ? "Opening microphone…" : "Record a Take",
+          shortTitle: requestingMic ? "Opening…" : "Record",
+          symbol: "mic.fill"
+        ) { start(p.id) }
+        .accessibilityIdentifier("recordTake")
+        .disabled(requestingMic || unsaved != nil)
       }
+      .studioSurface()
       .navigationTitle("Practice")
       .navigationBarTitleDisplayMode(.inline)
       .toolbar {
@@ -419,8 +432,11 @@ struct ContentView: View {
       }.padding().navigationTitle("Practice")
     }
   }
-  private func listen(_ names: [String], _ filenames: [String]) -> some View {
-    PlaybackRow(audio: audio, names: names, urls: filenames.map(store.url(for:)))
+  private func listen(_ names: [String], _ filenames: [String], prominent: Bool = false)
+    -> some View
+  {
+    PlaybackRow(
+      audio: audio, names: names, urls: filenames.map(store.url(for:)), prominent: prominent)
   }
 
   private var writePanel: some View {
@@ -600,93 +616,93 @@ private struct HistoryView: View {
   private var current: Practice? { store.practice(practice.id) }
   var body: some View {
     let eligible = current?.completeTakes ?? []
-    List {
-      Section {
-        VStack(alignment: .leading, spacing: 6) {
-          Text(hideTitle ? "Line hidden for recall" : practice.title)
-            .font(.title2.bold()).fixedSize(horizontal: false, vertical: true)
-            .accessibilityAddTraits(.isHeader)
-          if practice.isByEar { Text(practice.libraryDetail).font(.caption) }
-        }.lineCard()
-      }
-      if let ref = practice.reference {
+    VStack(spacing: 0) {
+      List {
         Section {
-          PlaybackRow(audio: audio, names: ["reference"], urls: [store.url(for: ref)])
-          if let chosen = eligible.first(where: { $0.id == chosenID }) ?? eligible.last {
+          VStack(alignment: .leading, spacing: 6) {
+            Text(practice.isByEar ? "Audio clip" : practice.sample ? "Sample line" : "Written line")
+              .lineCaption()
+            Text(hideTitle ? "Line hidden for recall" : practice.title).lineTitle()
+            if practice.isByEar { Text(practice.libraryDetail).font(.caption) }
+          }.lineHeader()
+          if let ref = practice.reference {
             PlaybackRow(
-              audio: audio, names: ["reference", "Take \(chosen.number)"],
-              urls: [store.url(for: ref), store.url(for: chosen.file)])
-            if eligible.count > 1 {
-              chooser("Compare with", choices: eligible, selection: $chosenID, fallback: chosen)
-            }
-          }
-        }
-      }
-      if let (first, latest) = current?.historyComparison {
-        let earlier = eligible.dropLast().first(where: { $0.id == earlierID }) ?? first
-        Section("Compare Takes") {
-          PlaybackRow(
-            audio: audio, names: ["Take \(earlier.number)", "Take \(latest.number)"],
-            urls: [store.url(for: earlier.file), store.url(for: latest.file)])
-          if eligible.count > 2 {
-            chooser(
-              "Earlier Take", choices: Array(eligible.dropLast()), selection: $earlierID,
-              fallback: earlier)
-          }
-        }
-      }
-      Section("Recorded Takes") {
-        if current?.takes.isEmpty != false { Text("No Takes yet.").foregroundStyle(.secondary) }
-        ForEach((current?.takes ?? []).reversed()) { take in
-          if editingTakes {
-            Button(role: .destructive) {
-              removal = take
-            } label: {
-              Label {
-                takeDetails(take)
-              } icon: {
-                Image(systemName: "minus.circle")
+              audio: audio, names: ["reference"], urls: [store.url(for: ref)], prominent: true)
+            if let chosen = eligible.first(where: { $0.id == chosenID }) ?? eligible.last {
+              PlaybackRow(
+                audio: audio, names: ["reference", "Take \(chosen.number)"],
+                urls: [store.url(for: ref), store.url(for: chosen.file)])
+              if eligible.count > 1 {
+                chooser("Compare with", choices: eligible, selection: $chosenID, fallback: chosen)
+                  .listRowBackground(Color.clear)
               }
             }
-            .accessibilityLabel(
-              take.partial
-                ? "Delete partial Take \(take.number), \(take.createdLabel)"
-                : "Delete Take \(take.number), \(take.createdLabel)"
-            )
-            .accessibilityIdentifier("edit-take-\(take.number)")
-          } else {
+          }
+        }
+        if let (first, latest) = current?.historyComparison {
+          let earlier = eligible.dropLast().first(where: { $0.id == earlierID }) ?? first
+          Section("Compare Takes") {
             PlaybackRow(
-              audio: audio, names: [(take.partial ? "partial Take " : "Take ") + String(take.number)],
-              urls: [store.url(for: take.file)],
-              detail: take.createdLabel
-            )
-            .accessibilityIdentifier("take-\(take.number)")
-            .accessibilityAction(named: "Delete Take \(take.number)") { removal = take }
-            .swipeActions(edge: .trailing, allowsFullSwipe: false) {
+              audio: audio, names: ["Take \(earlier.number)", "Take \(latest.number)"],
+              urls: [store.url(for: earlier.file), store.url(for: latest.file)])
+            if eligible.count > 2 {
+              chooser(
+                "Earlier Take", choices: Array(eligible.dropLast()), selection: $earlierID,
+                fallback: earlier)
+            }
+          }
+        }
+        Section("Recorded Takes") {
+          if current?.takes.isEmpty != false { Text("No Takes yet.").foregroundStyle(.secondary) }
+          ForEach((current?.takes ?? []).reversed()) { take in
+            if editingTakes {
               Button(role: .destructive) {
                 removal = take
               } label: {
-                Label("Delete", systemImage: "trash")
+                Label {
+                  takeDetails(take)
+                } icon: {
+                  Image(systemName: "minus.circle")
+                }
+              }
+              .accessibilityLabel(
+                take.partial
+                  ? "Delete partial Take \(take.number), \(take.createdLabel)"
+                  : "Delete Take \(take.number), \(take.createdLabel)"
+              )
+              .accessibilityIdentifier("edit-take-\(take.number)")
+            } else {
+              PlaybackRow(
+                audio: audio,
+                names: [(take.partial ? "partial Take " : "Take ") + String(take.number)],
+                urls: [store.url(for: take.file)],
+                detail: take.createdLabel
+              )
+              .accessibilityIdentifier("take-\(take.number)")
+              .accessibilityAction(named: "Delete Take \(take.number)") { removal = take }
+              .swipeActions(edge: .trailing, allowsFullSwipe: false) {
+                Button(role: .destructive) {
+                  removal = take
+                } label: {
+                  Label("Delete", systemImage: "trash")
+                }
               }
             }
           }
+        }
+      }
+      .listSectionSpacing(.compact)
+      .contentMargins(.top, 20, for: .scrollContent)
+      .scrollContentBackground(.hidden)
+      .onDisappear { audio.stopPlaying() }
+      .clipped()
+      if preview {
+        StudioAction(title: "Open in Practice", shortTitle: "Open", symbol: "arrow.right") {
+          do { try open() } catch { issue = error.localizedDescription }
         }
       }
     }
     .studioSurface()
-    .onDisappear { audio.stopPlaying() }
-    .safeAreaInset(edge: .bottom) {
-      if preview {
-        Button {
-          do { try open() } catch { issue = error.localizedDescription }
-        } label: {
-          Label("Open in Practice", systemImage: "arrow.right")
-            .frame(maxWidth: .infinity, minHeight: 32)
-        }.buttonStyle(.borderedProminent).tint(Color(red: 0.02, green: 0.34, blue: 0.67))
-          .foregroundStyle(.white).controlSize(.large).padding(.horizontal).padding(.vertical, 6)
-          .background(.bar)
-      }
-    }
     .navigationTitle(preview ? "Saved Practice" : "Take history")
     .navigationBarTitleDisplayMode(.inline)
     .toolbar {
