@@ -83,9 +83,12 @@ final class PracticeFlowTests: XCTestCase {
     chooseStart("Try the sample", in: app)
     assertActive(sampleTitle, in: app)
     tab("Library", in: app).tap()
+    // Library retains its scroll position when the sample is recreated at the top.
+    let recreated = savedPractice(sampleTitle, in: app)
+    reveal(recreated, in: app, startingAtTop: true)
     XCTAssertEqual(savedPracticeRows(sampleTitle, in: app).count, 1)
-    deletePractice(saved, in: app)
-    XCTAssertTrue(saved.waitForNonExistence(timeout: 5))
+    deletePractice(recreated, in: app)
+    XCTAssertTrue(recreated.waitForNonExistence(timeout: 5))
 
     chooseStart("Try the sample", in: app)
     XCTAssertTrue(confirm.waitForExistence(timeout: 20), "Deleting the sample restores its picker.")
