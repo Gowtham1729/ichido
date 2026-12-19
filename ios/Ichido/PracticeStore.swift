@@ -61,7 +61,8 @@ struct Practice: Codable, Identifiable, Equatable {
     [clipOrigin?.rangeLabel, createdLabel].compactMap { $0 }.joined(separator: " · ")
   }
   var takeCountLabel: String { "\(takes.count) \(takes.count == 1 ? "Take" : "Takes")" }
-  var previewAccessibilityLabel: String {
+  var previewAccessibilityLabel: String { previewAccessibilityLabel(title: title) }
+  func previewAccessibilityLabel(title: String) -> String {
     [title, clipOrigin?.rangeLabel, createdLabel, takeCountLabel]
       .compactMap { $0 }.joined(separator: ", ")
   }

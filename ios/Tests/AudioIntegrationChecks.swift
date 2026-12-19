@@ -133,18 +133,68 @@ struct AudioIntegrationChecks {
       try await Task.sleep(for: .milliseconds(25))
     }
     try check(player.isPlaying, "preview failed to start: \(player.issue ?? "no error reported")")
-    player.stopPlaying()
+    try check(player.currentClipName == "selection", "preview lost its name during export")
+    try await Task.sleep(for: .milliseconds(260))
+    player.toggle()
+    let paused = player.position
+    try await Task.sleep(for: .milliseconds(180))
+    try check(player.phase == .paused && paused > 0 && abs(player.position - paused) < 0.03, "pause drift")
+    player.toggle()
+    try await Task.sleep(for: .milliseconds(150))
+    try check(player.isPlaying && player.position > paused, "resume restarted preview")
+    player.play([secondSelection])
+    try check(player.playlist == [secondSelection] && player.position < 0.15, "switch failed")
+    NotificationCenter.default.post(name: AVAudioSession.routeChangeNotification,
+      object: AVAudioSession.sharedInstance(), userInfo: [
+        AVAudioSessionRouteChangeReasonKey: AVAudioSession.RouteChangeReason.oldDeviceUnavailable.rawValue])
+    try await Task.sleep(for: .milliseconds(80))
+    try check(player.phase == .idle, "output unplug left audio active")
+    player.preview(source, start: 0, end: 1)
+    try check(player.phase == .loading, "preview never entered loading")
+    player.toggle()
+    try await Task.sleep(for: .milliseconds(250))
+    try check(player.phase == .idle && player.playlist.isEmpty, "cancelled preview resumed")
+    player.play([firstSelection, secondSelection])
+    NotificationCenter.default.post(name: AVAudioSession.interruptionNotification,
+      object: AVAudioSession.sharedInstance(), userInfo: [
+        AVAudioSessionInterruptionTypeKey: AVAudioSession.InterruptionType.began.rawValue])
+    try await Task.sleep(for: .milliseconds(80))
+    try check(player.phase == .idle && player.playlist.isEmpty, "interruption left comparison active")
     try check(!player.isPlaying, "preview kept playing after stop")
-    print("PASS: selected range preview starts and stops in the iOS audio engine")
+    // A pending sample export must not replace a more recent Play request.
+    player.preview(source, start: 0, end: 1, name: "sample")
+    player.play([firstSelection], names: ["reference"])
+    try await Task.sleep(for: .milliseconds(250))
+    try check(player.isPlaying && player.currentClipName == "reference" && player.playlist == [firstSelection],
+              "pending preview replaced the active reference")
+    player.play([invalid])
+    try check(player.issue != nil && player.phase == .idle && player.playlist.isEmpty,
+              "missing file did not reset playback")
+    print("PASS: preview pause, resume, switch, cancellation, route removal, interruption and missing audio")
 
     // The real playback engine must finish both complete excerpts, not
     // silently stop at the end of the first item in the comparison.
-    player.play([firstSelection, secondSelection])
+    player.play([firstSelection, secondSelection], names: ["reference", "Take 2"])
+    try check(player.currentClipName == "reference", "comparison did not begin with the reference")
     try check(player.isPlaying, "two-clip comparison did not start")
     let start = ContinuousClock.now
+    var sawSecond = false
     for _ in 0..<260 where player.isPlaying && player.issue == nil {
+      if !sawSecond && player.index == 1 && player.position > 0.1 {
+        sawSecond = true
+        player.toggle()
+        try check(player.currentClipName == "Take 2", "wrong clip announced during comparison")
+        let secondPosition = player.position
+        try await Task.sleep(for: .milliseconds(120))
+        try check(player.phase == .paused && player.index == 1 && abs(player.position - secondPosition) < 0.03,
+                  "paused comparison lost its second clip")
+        player.toggle()
+        try check(player.isPlaying && player.index == 1 && player.position >= secondPosition - 0.03,
+                  "comparison restarted the wrong clip")
+      }
       try await Task.sleep(for: .milliseconds(20))
     }
+    try check(sawSecond && player.currentClipName == nil && player.index == 0 && player.playlist.isEmpty, "queue position did not advance and reset")
     let elapsed = start.duration(to: .now)
     try check(!player.isPlaying && player.issue == nil, "two-clip comparison did not finish")
     try check(elapsed >= .milliseconds(2200), "comparison ended before both clips could play")

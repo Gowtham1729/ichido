@@ -71,6 +71,7 @@ struct ClipPicker: View {
           }
         }
       }
+      .studioSurface()
       .navigationTitle(isSample ? "Try a sample" : "Pick a line")
       .navigationBarTitleDisplayMode(.inline)
       .toolbar {
@@ -106,7 +107,7 @@ struct ClipPicker: View {
   private var sampleIntro: some View {
     Section("Line included with the sample") {
       VStack(alignment: .leading, spacing: 8) {
-        Text(Self.sampleLine).font(.title2.weight(.semibold))
+        Text(Self.sampleLine).lineTitle()
         Text("Included with the app · Synthetic voice.")
           .foregroundStyle(.secondary)
         if ready {
@@ -115,7 +116,7 @@ struct ClipPicker: View {
             .accessibilityIdentifier("samplePresetRange")
         }
       }
-      .padding(.vertical, 6)
+      .lineHeader()
     }
   }
 
@@ -185,21 +186,20 @@ struct ClipPicker: View {
   }
 
   private var previewSection: some View {
-    Section {
-      Button {
-        if audio.isPlaying {
-          audio.stopPlaying()
-        } else if let reference = savedSample?.reference {
-          audio.play([store.url(for: reference)])
-        } else if let sourceURL {
-          audio.preview(sourceURL, start: start, end: end)
+    let name = isSample ? "sample" : "selection"
+    return Section {
+      PlaybackRow(
+        audio: audio, names: [name],
+        urls: savedSample?.reference.map { [store.url(for: $0)] } ?? [],
+        prominent: true,
+        prepare: {
+          if let reference = savedSample?.reference {
+            audio.play([store.url(for: reference)], names: [name])
+          } else if let sourceURL {
+            audio.preview(sourceURL, start: start, end: end, name: name)
+          }
         }
-      } label: {
-        Label(
-          audio.isPlaying ? "Stop preview" : (isSample ? "Play sample" : "Play selection"),
-          systemImage: audio.isPlaying ? "stop.fill" : "play.fill"
-        )
-      }
+      )
       .disabled(saving || (savedSample == nil && rangeProblem != nil))
       .accessibilityIdentifier("previewClip")
     } footer: {
@@ -334,6 +334,6 @@ struct ClipPicker: View {
   }
 
   private func seconds(_ value: Double) -> String {
-    value.formatted(.number.precision(.fractionLength(1))) + " s"
+    value.formatted(.number.precision(.fractionLength(1...2))) + " s"
   }
 }
