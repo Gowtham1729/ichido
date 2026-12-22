@@ -21,7 +21,6 @@ struct ClipPicker: View {
   let source: ClipSource
   let onOpen: (UUID) -> Void
 
-  @Environment(\.dismiss) private var dismiss
   @State private var sourceURL: URL?
   @State private var scopedURL: URL?
   @State private var sampleDraft: URL?
@@ -54,60 +53,49 @@ struct ClipPicker: View {
   }
 
   var body: some View {
-    NavigationStack {
-      List {
-        if isSample { sampleIntro }
-        if ready || savedSample != nil {
-          if !isSample { trimSection }
-          previewSection
-        } else if problem == nil {
-          ProgressView(isSample ? "Preparing the sample…" : "Opening the clip…")
-        }
+    StudioList {
+      if isSample { sampleIntro }
+      if ready || savedSample != nil {
+        if !isSample { trimSection }
+        previewSection
+      } else if problem == nil {
+        ProgressView(isSample ? "Preparing the sample…" : "Opening the clip…")
+      }
 
-        if let message = problem ?? audio.issue {
-          Section {
-            Label(message, systemImage: "exclamationmark.circle")
-              .foregroundStyle(.primary)
-          }
+      if let message = problem ?? audio.issue {
+        Section {
+          Label(message, systemImage: "exclamationmark.circle")
+            .foregroundStyle(.primary)
         }
-      }
-      .studioSurface()
-      .navigationTitle(isSample ? "Try a sample" : "Pick a line")
-      .navigationBarTitleDisplayMode(.inline)
-      .toolbar {
-        ToolbarItem(placement: .cancellationAction) {
-          Button("Cancel") { dismiss() }.disabled(saving)
-        }
-      }
-      .safeAreaInset(edge: .bottom) {
-        Button(action: confirm) {
-          if saving {
-            ProgressView().frame(maxWidth: .infinity, minHeight: 32)
-              .accessibilityLabel("Saving practice")
-          } else {
-            Text(
-              isSample ? (savedSample == nil ? "Practise" : "Open in Practice") : "Practise by ear"
-            )
-            .frame(maxWidth: .infinity, minHeight: 32)
-          }
-        }
-        .buttonStyle(.borderedProminent).tint(Color(red: 0.02, green: 0.34, blue: 0.67))
-        .foregroundStyle(.white)
-        .accessibilityIdentifier("confirmClip")
-        .disabled(saving || (savedSample == nil && (!ready || rangeProblem != nil)))
-        .padding()
-        .background(.bar)
       }
     }
-    .interactiveDismissDisabled(saving)
+    .navigationTitle(isSample ? "Try the sample" : "Pick a line")
+    .navigationBarTitleDisplayMode(.inline)
+    .navigationBarBackButtonHidden(saving)
+    .safeAreaInset(edge: .bottom) {
+      Button(action: confirm) {
+        Group {
+          if saving {
+            ProgressView().accessibilityLabel("Saving Practice")
+          } else {
+            Text(isSample ? "Practise this line" : "Practise this clip").fontWeight(.semibold)
+          }
+        }
+        .frame(maxWidth: .infinity)
+      }
+      .mainAction()
+      .accessibilityIdentifier("confirmClip")
+      .disabled(saving || (savedSample == nil && (!ready || rangeProblem != nil)))
+      .padding()
+    }
     .task { await load() }
     .onDisappear(perform: finish)
   }
 
   private var sampleIntro: some View {
-    Section("Line included with the sample") {
+    StudioSection("Line included with the sample") {
       VStack(alignment: .leading, spacing: 8) {
-        Text(Self.sampleLine).lineTitle()
+        Text(Self.sampleLine).font(.title2.bold()).fixedSize(horizontal: false, vertical: true)
         Text("Included with the app · Synthetic voice.")
           .foregroundStyle(.secondary)
         if ready {
@@ -116,7 +104,6 @@ struct ClipPicker: View {
             .accessibilityIdentifier("samplePresetRange")
         }
       }
-      .lineHeader()
     }
   }
 
@@ -129,7 +116,7 @@ struct ClipPicker: View {
       boundary("Start", value: $start)
       boundary("End", value: $end)
     } header: {
-      Text("Trim the clip")
+      Eyebrow("Trim the clip")
     } footer: {
       if let rangeProblem {
         Label(rangeProblem, systemImage: "exclamationmark.circle")
@@ -189,9 +176,9 @@ struct ClipPicker: View {
     let name = isSample ? "sample" : "selection"
     return Section {
       PlaybackRow(
-        audio: audio, names: [name],
+        audio: audio, title: isSample ? "Play sample" : "Play selection",
+        detail: "Listen before you start", names: [name],
         urls: savedSample?.reference.map { [store.url(for: $0)] } ?? [],
-        prominent: true,
         prepare: {
           if let reference = savedSample?.reference {
             audio.play([store.url(for: reference)], names: [name])
@@ -254,8 +241,8 @@ struct ClipPicker: View {
     } catch {
       problem =
         isSample
-        ? "The sample couldn’t play on this device. Cancel to choose a clip instead."
-        : "This clip couldn’t be opened. If it’s stored in iCloud, download it in Files first. Or cancel and choose another audio file."
+        ? "The sample couldn’t play on this device. Go back to choose a clip instead."
+        : "This clip couldn’t be opened. If it’s stored in iCloud, download it in Files first. Or go back and choose another audio file."
     }
   }
 
@@ -263,7 +250,6 @@ struct ClipPicker: View {
     if let savedSample {
       audio.stopPlaying()
       onOpen(savedSample.id)
-      dismiss()
       return
     }
     guard let sourceURL, rangeProblem == nil, !saving else { return }
@@ -285,9 +271,8 @@ struct ClipPicker: View {
           id = try store.makeClip(from: sourceURL, excerpt: excerpt, start: start, end: end)
         }
         onOpen(id)
-        dismiss()
       } catch {
-        problem = "The selection couldn’t be saved. Try again or cancel to choose another clip."
+        problem = "The selection couldn’t be saved. Try again or go back to choose another clip."
       }
     }
   }

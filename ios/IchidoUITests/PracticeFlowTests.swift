@@ -2,51 +2,62 @@ import XCTest
 
 final class PracticeFlowTests: XCTestCase {
   @MainActor
-  func testPreviewKeepsActivePracticeAcrossRelaunch() {
-    let app = XCUIApplication()
-    app.launch()
+  func testEveryScreenOpensFullSizeAndBackReturns() {
+    let app = launch()
     let suffix = UUID().uuidString.prefix(6).lowercased()
     let first = "Please review the notes " + suffix
     let second = "Let us meet on Friday " + suffix
-
     write(first, in: app)
     assertActive(first, in: app)
-    tab("Library", in: app).tap()
+    goBack(to: "Library", in: app)
     write(second, in: app)
     assertActive(second, in: app)
 
-    tab("Library", in: app).tap()
+    app.buttons["allTakes"].firstMatch.tap()
+    XCTAssertTrue(app.staticTexts["No Takes yet."].waitForExistence(timeout: 5))
+    goBack(to: "Practice", in: app)
+    assertActive(second, in: app)
+    goBack(to: "Library", in: app)
+
     reveal(savedPractice(first, in: app), in: app)
     savedPractice(first, in: app).tap()
-    XCTAssertTrue(app.buttons["Open in Practice"].waitForExistence(timeout: 5))
-    XCTAssertTrue(app.staticTexts[first].exists)
+    assertActive(first, in: app)
     XCTAssertFalse(app.sheets.firstMatch.exists)
-    XCTAssertTrue(tab("Practice", in: app).isHittable)
-    attach("Library preview without switching", app: app)
-    app.navigationBars.buttons.element(boundBy: 0).tap()
 
-    tab("Practice", in: app).tap()
-    assertActive(second, in: app)
-    attach("Practice kept active", app: app)
+    // Continue returns to the last opened Practice after a relaunch.
     app.terminate()
     app.launch()
-    tab("Practice", in: app).tap()
-    assertActive(second, in: app)
-    tab("Library", in: app).tap()
-    reveal(savedPractice(first, in: app), in: app)
-    savedPractice(first, in: app).tap()
-    app.buttons["Open in Practice"].tap()
+    app.buttons["continuePractice"].firstMatch.tap()
     assertActive(first, in: app)
+    goBack(to: "Library", in: app)
+
+    tab("Profile", in: app).tap()
+    app.buttons["Settings"].firstMatch.tap()
+    XCTAssertTrue(app.navigationBars["Settings"].waitForExistence(timeout: 5))
+    XCTAssertFalse(app.sheets.firstMatch.exists)
+    goBack(to: "Profile", in: app)
+  }
+
+  @MainActor
+  func testWelcomeShowsOnlyOnFirstLaunch() {
+    let app = XCUIApplication()
+    app.launchArguments = ["-welcomeSeen", "NO"]
+    app.launch()
+    XCTAssertTrue(app.staticTexts["Welcome to Ichido"].waitForExistence(timeout: 5))
+    app.terminate()
+    app.launchArguments = ["-welcomeSeen", "YES"]
+    app.launch()
+    XCTAssertTrue(tab("Library", in: app).waitForExistence(timeout: 5))
+    XCTAssertFalse(app.staticTexts["Welcome to Ichido"].exists)
   }
 
   @MainActor
   func testSampleCancelConfirmReplayAndDelete() {
-    let app = XCUIApplication()
-    app.launch()
+    let app = launch()
     let sampleTitle = "The review can move to Friday."
     let saved = savedPractice(sampleTitle, in: app)
     // A previous installation may have a sample below the visible List cells.
-    if !saved.exists && app.buttons["Add a Practice"].exists {
+    if !saved.exists && !app.staticTexts["No Practices yet"].exists {
       for _ in 0..<4 where !saved.exists { app.swipeUp() }
     }
     if saved.exists { deletePractice(saved, in: app) }
@@ -55,11 +66,11 @@ final class PracticeFlowTests: XCTestCase {
     XCTAssertTrue(confirm.waitForExistence(timeout: 20), "Run sample test on a fresh install.")
     XCTAssertTrue(app.staticTexts["samplePresetRange"].waitForExistence(timeout: 8))
     attach("Sample preview", app: app)
-    app.buttons["Cancel"].tap()
+    goBack(to: "New Practice", in: app)
 
     chooseStart("Try the sample", in: app)
     XCTAssertTrue(
-      confirm.waitForExistence(timeout: 20), "Cancel must not create a sample Practice.")
+      confirm.waitForExistence(timeout: 20), "Going back must not create a sample Practice.")
     let ready = XCTNSPredicateExpectation(
       predicate: NSPredicate(format: "enabled == true"), object: confirm)
     XCTAssertEqual(
@@ -81,10 +92,10 @@ final class PracticeFlowTests: XCTestCase {
     resume.tap()
     XCTAssertTrue(reference.waitForExistence(timeout: 5))
 
-    tab("Library", in: app).tap()
+    goBack(to: "Library", in: app)
     chooseStart("Try the sample", in: app)
     assertActive(sampleTitle, in: app)
-    tab("Library", in: app).tap()
+    goBack(to: "Library", in: app)
     // Library retains its scroll position when the sample is recreated at the top.
     let recreated = savedPractice(sampleTitle, in: app)
     reveal(recreated, in: app, startingAtTop: true)
@@ -94,13 +105,12 @@ final class PracticeFlowTests: XCTestCase {
 
     chooseStart("Try the sample", in: app)
     XCTAssertTrue(confirm.waitForExistence(timeout: 20), "Deleting the sample restores its picker.")
-    app.buttons["Cancel"].tap()
+    goBack(to: "New Practice", in: app)
   }
 
   @MainActor
   func testDeniedMicrophoneDoesNotCreateTake() {
-    let app = XCUIApplication()
-    app.launch()
+    let app = launch()
     let line = "Can we start here?"
     write(line, in: app)
     let record = app.buttons["recordTake"].firstMatch
@@ -112,7 +122,7 @@ final class PracticeFlowTests: XCTestCase {
     attach("Microphone denied", app: app)
     alert.buttons["Not now"].tap()
     assertActive(line, in: app)
-    let history = app.buttons["historyToolbar"].firstMatch
+    let history = app.buttons["allTakes"].firstMatch
     reveal(history, in: app)
     history.tap()
     XCTAssertTrue(app.staticTexts["No Takes yet."].waitForExistence(timeout: 5))
@@ -120,8 +130,7 @@ final class PracticeFlowTests: XCTestCase {
 
   @MainActor
   func testRecallKeepsWordsHiddenWhileViewingTakeHistory() {
-    let app = XCUIApplication()
-    app.launch()
+    let app = launch()
     let line = "Recall the meeting notes " + UUID().uuidString.prefix(6).lowercased()
     write(line, in: app)
     assertActive(line, in: app)
@@ -129,44 +138,32 @@ final class PracticeFlowTests: XCTestCase {
     reveal(hide, in: app)
     hide.tap()
     XCTAssertFalse(app.staticTexts[line].exists)
-    let history = app.buttons["historyToolbar"].firstMatch
+    let history = app.buttons["allTakes"].firstMatch
     reveal(history, in: app)
     history.tap()
     XCTAssertTrue(app.staticTexts["Line hidden for recall"].waitForExistence(timeout: 5))
-    XCTAssertFalse(app.sheets.firstMatch.exists)
-    XCTAssertTrue(tab("Library", in: app).isHittable)
     XCTAssertFalse(app.staticTexts[line].exists)
-    app.navigationBars.buttons.element(boundBy: 0).tap()
+    goBack(to: "Practice", in: app)
     XCTAssertFalse(app.staticTexts[line].exists)
     // Library must not disclose the hidden line in its visible or spoken labels.
-    tab("Library", in: app).tap()
-    let resume = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "Resume Practice"))
-      .firstMatch
-    XCTAssertTrue(resume.waitForExistence(timeout: 5))
-    XCTAssertFalse(resume.label.contains(line))
-    XCTAssertFalse(savedPractice(line, in: app).exists)
+    goBack(to: "Library", in: app)
     let hiddenRow = savedPractice("Line hidden for recall", in: app)
     XCTAssertTrue(hiddenRow.waitForExistence(timeout: 5))
-    attach("Recall in Library", app: app)
-    resume.tap()
-    XCTAssertTrue(app.buttons["Show words"].waitForExistence(timeout: 5))
+    XCTAssertFalse(savedPractice(line, in: app).exists)
     XCTAssertFalse(app.staticTexts[line].exists)
-
-    tab("Library", in: app).tap()
+    attach("Recall in Library", app: app)
     hiddenRow.tap()
-    XCTAssertTrue(app.staticTexts["Line hidden for recall"].waitForExistence(timeout: 5))
-    app.buttons["Open in Practice"].tap()
     let show = app.buttons["Show words"].firstMatch
-    reveal(show, in: app)
+    XCTAssertTrue(show.waitForExistence(timeout: 5))
+    XCTAssertFalse(app.staticTexts[line].exists)
     show.tap()
     assertActive(line, in: app)
   }
 
   @MainActor
   func testOverLimitDraftCanBeShortenedWithoutRetyping() {
-    let app = XCUIApplication()
-    app.launch()
-    chooseStart("Write a line instead", in: app)
+    let app = launch()
+    chooseStart("Write a line", in: app)
     let field = app.descendants(matching: .any).matching(
       NSPredicate(format: "placeholderValue == %@", "A line you want to say")
     ).firstMatch
@@ -182,6 +179,21 @@ final class PracticeFlowTests: XCTestCase {
     XCTAssertFalse(app.staticTexts["wordLimitWarning"].exists)
     save.tap()
     assertActive(valid, in: app)
+  }
+
+  /// The welcome screen has its own test; skip it everywhere else.
+  @MainActor
+  private func launch() -> XCUIApplication {
+    let app = XCUIApplication()
+    app.launchArguments = ["-welcomeSeen", "YES"]
+    app.launch()
+    return app
+  }
+
+  @MainActor
+  private func goBack(to title: String, in app: XCUIApplication) {
+    app.navigationBars.buttons.element(boundBy: 0).tap()
+    XCTAssertTrue(app.navigationBars[title].waitForExistence(timeout: 5))
   }
 
   @MainActor
@@ -202,7 +214,7 @@ final class PracticeFlowTests: XCTestCase {
 
   @MainActor
   private func write(_ line: String, in app: XCUIApplication) {
-    chooseStart("Write a line instead", in: app)
+    chooseStart("Write a line", in: app)
     let field = app.descendants(matching: .any).matching(
       NSPredicate(format: "placeholderValue == %@", "A line you want to say")
     ).firstMatch
@@ -214,11 +226,8 @@ final class PracticeFlowTests: XCTestCase {
 
   @MainActor
   private func chooseStart(_ label: String, in app: XCUIApplication) {
+    if tab("New", in: app).isHittable { tab("New", in: app).tap() }
     let direct = app.buttons[label].firstMatch
-    if !direct.isHittable {
-      let add = app.buttons["Add a Practice"].firstMatch
-      if add.isHittable { add.tap() }
-    }
     XCTAssertTrue(direct.waitForExistence(timeout: 5))
     direct.tap()
   }
